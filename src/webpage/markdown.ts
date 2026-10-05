@@ -16,6 +16,34 @@ const ANGLE_INVALID = new Set([">", "<"]);
 const ALLOWED_PROTOCOLS = new Set(["https:", "http:"]);
 const SPACE_RE = /^\s$/;
 const GRAPHEME_SEG = new Intl.Segmenter("en-US", {granularity: "grapheme"});
+const GAE_RAINBOW_RE = /(?<![\p{L}\p{N}_])gae(?![\p{L}\p{N}_])/giu;
+
+function applyGaeRainbow(root: HTMLElement) {
+	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+	const nodes: Text[] = [];
+	let node = walker.nextNode();
+	while (node) {
+		if (node instanceof Text) nodes.push(node);
+		node = walker.nextNode();
+	}
+	for (const textNode of nodes) {
+		const text = textNode.data;
+		const matches = [...text.matchAll(GAE_RAINBOW_RE)];
+		if (!matches.length) continue;
+		const frag = document.createDocumentFragment();
+		let last = 0;
+		for (const match of matches) {
+			if (match.index > last) frag.append(text.slice(last, match.index));
+			const rainbow = document.createElement("span");
+			rainbow.classList.add("gaeRainbow");
+			rainbow.textContent = match[0];
+			frag.append(rainbow);
+			last = match.index + match[0].length;
+		}
+		if (last < text.length) frag.append(text.slice(last));
+		textNode.replaceWith(frag);
+	}
+}
 
 let linkMenu: Contextmenu<string, void> | undefined;
 
@@ -84,7 +112,9 @@ class MarkDown {
 		return caretLength;
 	}
 	makeHTML({keep = this.keep, stdsize = this.stdsize} = {}) {
-		return this.markdown(this.txt, {keep, stdsize});
+		const html = this.markdown(this.txt, {keep, stdsize});
+		if (!keep && this.txt.toLowerCase().includes("gae")) applyGaeRainbow(html);
+		return html;
 	}
 	static _emojiMap: Map<string, {name: string; emoji: string}> | null = null;
 	static getEmoji(name: string): {name: string; emoji: string} | undefined {
@@ -612,7 +642,10 @@ class MarkDown {
 					j--;
 				}
 				const scheme = build.slice(0, 8).toLowerCase();
-				if ((scheme.startsWith("https://") || scheme.startsWith("http://")) && URL.canParse(build)) {
+				if (
+					(scheme.startsWith("https://") || scheme.startsWith("http://")) &&
+					URL.canParse(build)
+				) {
 					build = normalizeInviteLink(build);
 					appendcurrent();
 					const a = document.createElement("a");

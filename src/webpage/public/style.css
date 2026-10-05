@@ -4331,6 +4331,41 @@ span .quote:last-of-type .quoteline {
 	background: var(--mention);
 }
 
+.gaeRainbow {
+	background-image: linear-gradient(
+		90deg,
+		#ff4d4d,
+		#ffb84d,
+		#ffee4d,
+		#4dff88,
+		#4dc3ff,
+		#a64dff,
+		#ff4dff,
+		#ff4d4d
+	);
+	background-size: 200% 100%;
+	background-clip: text;
+	-webkit-background-clip: text;
+	color: transparent;
+	-webkit-text-fill-color: transparent;
+	animation: gae-rainbow 3s linear infinite;
+}
+
+@keyframes gae-rainbow {
+	from {
+		background-position: 0% 50%;
+	}
+	to {
+		background-position: 200% 50%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.gaeRainbow {
+		animation: none;
+	}
+}
+
 .reactiondiv {
 	flex-wrap: wrap;
 	gap: 0 4px;
