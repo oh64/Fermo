@@ -94,6 +94,7 @@ type inboxEntry = {
 	message?: Message;
 	isDm: boolean;
 };
+const inboxEagerLoad = 5;
 const wsCodesRetry = new Set([4000, 4001, 4002, 4003, 4005, 4007, 4008, 4009]);
 interface CustomHTMLDivElement extends HTMLDivElement {
 	markdown: MarkDown;
@@ -466,6 +467,8 @@ class Localuser {
 	inboxMenu?: HTMLDivElement;
 	inboxTab: inboxTab = "unread";
 	inboxBuildToken = 0;
+	inboxObserver?: IntersectionObserver;
+	inboxEntryCache = new Map<string, {stamp: string; entry: inboxEntry}>();
 	readysup = false;
 	get voiceAllowed() {
 		return this.readysup;
@@ -2674,26 +2677,48 @@ class Localuser {
 		}
 		return channel.lastmessageid || channel.trueLastMessageid;
 	}
-	private async buildInboxEntries(tab: inboxTab): Promise<inboxEntry[]> {
-		const channels = this.inboxChannels(tab);
-		const entries = await Promise.all(
-			channels.map(async (channel) => {
-				const messageId =
-					tab === "mentions"
-						? await this.inboxMentionMessageId(channel)
-						: await this.inboxUnreadMessageId(channel);
-				const message = messageId
-					? channel.messages.get(messageId) || (await channel.getmessage(messageId))
-					: undefined;
-				return {
-					channel,
-					messageId,
-					message,
-					isDm: channel.guild.id === "@me",
-				} satisfies inboxEntry;
-			}),
-		);
-		return entries;
+	private inboxEntryStamp(channel: Channel) {
+		return `${channel.trueLastMessageid ?? ""}:${channel.mentions}:${channel.lastreadmessageid ?? ""}`;
+	}
+	private cachedInboxEntry(tab: inboxTab, channel: Channel): inboxEntry | undefined {
+		const cached = this.inboxEntryCache.get(tab + ":" + channel.id);
+		if (cached?.stamp === this.inboxEntryStamp(channel)) {
+			return cached.entry;
+		}
+		return undefined;
+	}
+	private renderInboxPreview(preview: HTMLElement, entry?: inboxEntry) {
+		preview.replaceChildren();
+		const previewHtml = this.inboxPreview(entry?.message);
+		if (previewHtml) {
+			preview.append(previewHtml);
+		} else {
+			preview.textContent = this.inboxPreviewText(entry?.message) || I18n.inbox.openChannel();
+		}
+	}
+	private async buildInboxEntry(tab: inboxTab, channel: Channel): Promise<inboxEntry> {
+		const cached = this.cachedInboxEntry(tab, channel);
+		if (cached) {
+			return cached;
+		}
+		const messageId =
+			tab === "mentions"
+				? await this.inboxMentionMessageId(channel)
+				: await this.inboxUnreadMessageId(channel);
+		const message = messageId
+			? channel.messages.get(messageId) || (await channel.getmessage(messageId))
+			: undefined;
+		const entry = {
+			channel,
+			messageId,
+			message,
+			isDm: channel.guild.id === "@me",
+		} satisfies inboxEntry;
+		this.inboxEntryCache.set(tab + ":" + channel.id, {
+			stamp: this.inboxEntryStamp(channel),
+			entry,
+		});
+		return entry;
 	}
 	private markChannelRead(channel: Channel) {
 		if ((!channel.hasunreads && channel.mentions === 0) || !channel.trueLastMessageid) {
@@ -2720,6 +2745,9 @@ class Localuser {
 	}
 	private closeInboxMenu() {
 		if (!this.inboxMenu) return;
+		this.inboxObserver?.disconnect();
+		this.inboxObserver = undefined;
+		this.inboxEntryCache.clear();
 		this.inboxMenu.remove();
 		if (Contextmenu.currentmenu === this.inboxMenu) {
 			Contextmenu.declareMenu();
@@ -2762,8 +2790,13 @@ class Localuser {
 		this.renderInboxMenu(this.inboxTab, menu);
 	}
 	private async renderInboxMenu(tab: inboxTab, menu: HTMLDivElement) {
+		const prevList = menu.querySelector<HTMLDivElement>(".inboxList");
+		const prevTab = this.inboxTab;
+		const prevScrollTop = prevList?.scrollTop ?? 0;
 		const token = ++this.inboxBuildToken;
 		this.inboxTab = tab;
+		this.inboxObserver?.disconnect();
+		this.inboxObserver = undefined;
 		menu.innerHTML = "";
 
 		const tabRow = document.createElement("div");
@@ -2793,32 +2826,22 @@ class Localuser {
 		tabRow.append(unreadTab, mentionsTab, markAll);
 		menu.append(tabRow);
 
+		const channels = this.inboxChannels(tab);
 		const list = document.createElement("div");
 		list.classList.add("flexttb", "inboxList");
-		const loading = document.createElement("span");
-		loading.classList.add("inboxEmpty");
-		loading.textContent = "Loading...";
-		list.append(loading);
 		menu.append(list);
 
-		const entries = await this.buildInboxEntries(tab);
-		if (token !== this.inboxBuildToken || this.inboxMenu !== menu) {
-			return;
-		}
-
-		markAll.disabled = entries.length === 0;
+		markAll.disabled = channels.length === 0;
 		markAll.onclick = (event) => {
 			event.stopImmediatePropagation();
-			const unique = new Map(entries.map((entry) => [entry.channel.id, entry.channel]));
-			for (const channel of unique.values()) {
+			for (const channel of new Set(channels)) {
 				this.markChannelRead(channel);
 			}
 			this.refreshInboxBadge();
 			this.refreshInboxMenu();
 		};
 
-		list.innerHTML = "";
-		if (entries.length === 0) {
+		if (channels.length === 0) {
 			const empty = document.createElement("span");
 			empty.classList.add("inboxEmpty");
 			empty.textContent =
@@ -2827,7 +2850,40 @@ class Localuser {
 			return;
 		}
 
-		for (const entry of entries) {
+		const rowState = new WeakMap<
+			HTMLDivElement,
+			{channel: Channel; preview: HTMLElement; entry?: inboxEntry; loading?: Promise<void>}
+		>();
+		const loadRow = (row: HTMLDivElement): Promise<void> => {
+			const state = rowState.get(row);
+			if (!state || state.entry) return Promise.resolve();
+			if (state.loading) return state.loading;
+			state.loading = (async () => {
+				const entry = await this.buildInboxEntry(tab, state.channel);
+				if (token !== this.inboxBuildToken || this.inboxMenu !== menu) return;
+				if (rowState.get(row) !== state) return;
+				state.entry = entry;
+				this.renderInboxPreview(state.preview, entry);
+			})();
+			return state.loading;
+		};
+
+		const observer =
+			typeof IntersectionObserver === "undefined"
+				? undefined
+				: new IntersectionObserver(
+						(observed) => {
+							for (const thing of observed) {
+								if (!thing.isIntersecting) continue;
+								observer?.unobserve(thing.target);
+								void loadRow(thing.target as HTMLDivElement);
+							}
+						},
+						{root: list, rootMargin: "100px 0px"},
+					);
+		this.inboxObserver = observer;
+
+		channels.forEach((channel, index) => {
 			const row = document.createElement("div");
 			row.classList.add("flexttb", "inboxItem");
 
@@ -2836,14 +2892,14 @@ class Localuser {
 
 			const title = document.createElement("span");
 			title.classList.add("inboxTitle", "ellipsis");
-			title.textContent = this.inboxTitle(entry.channel);
+			title.textContent = this.inboxTitle(channel);
 
 			const mark = document.createElement("button");
 			mark.classList.add("inboxMark");
 			mark.textContent = I18n.inbox.markAsRead();
 			mark.onclick = (event) => {
 				event.stopImmediatePropagation();
-				this.markChannelRead(entry.channel);
+				this.markChannelRead(channel);
 				this.refreshInboxBadge();
 				this.refreshInboxMenu();
 			};
@@ -2852,28 +2908,46 @@ class Localuser {
 
 			const subtitle = document.createElement("span");
 			subtitle.classList.add("inboxSubtitle", "ellipsis");
-			let subtitleText = this.inboxSubtitle(entry.channel);
-			if (entry.channel.mentions > 0) {
-				subtitleText += ` • ${I18n.inbox.mentionCount(entry.channel.mentions + "")}`;
+			let subtitleText = this.inboxSubtitle(channel);
+			if (channel.mentions > 0) {
+				subtitleText += ` • ${I18n.inbox.mentionCount(channel.mentions + "")}`;
 			}
 			subtitle.textContent = subtitleText;
 
 			const preview = document.createElement("span");
 			preview.classList.add("inboxPreview", "ellipsis");
-			const previewHtml = this.inboxPreview(entry.message);
-			if (previewHtml) {
-				preview.append(previewHtml);
+			const cachedEntry = this.cachedInboxEntry(tab, channel);
+			if (cachedEntry) {
+				this.renderInboxPreview(preview, cachedEntry);
 			} else {
-				preview.textContent = this.inboxPreviewText(entry.message) || I18n.inbox.openChannel();
+				preview.textContent = "…";
 			}
 
 			row.append(top, subtitle, preview);
+			rowState.set(row, {channel, preview, entry: cachedEntry});
+
 			row.onclick = async () => {
-				await this.goToChannel(entry.channel.id, true, entry.messageId);
+				const state = rowState.get(row);
+				await loadRow(row);
+				await this.goToChannel(channel.id, true, state?.entry?.messageId);
 				this.closeInboxMenu();
 			};
 
 			list.append(row);
+
+			if (cachedEntry) {
+				// Already resolved from cache
+			} else if (index < inboxEagerLoad) {
+				void loadRow(row);
+			} else if (observer) {
+				observer.observe(row);
+			} else {
+				void loadRow(row);
+			}
+		});
+
+		if (tab === prevTab && prevScrollTop) {
+			list.scrollTop = prevScrollTop;
 		}
 	}
 	static favC = document.createElement("canvas");

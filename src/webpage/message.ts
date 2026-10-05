@@ -1030,7 +1030,7 @@ class Message extends SnowFlake {
 			premessage = this.channel.messages.get(this.channel.idToPrev.get(this.id) as string);
 		}
 		if (
-			this.mentionsuser(this.guild.member) ||
+			this.mentionsuser(this.guild.member ?? this.localuser.user) ||
 			this.ephemeral ||
 			this.interaction?.user.id === this.localuser.user.id
 		) {

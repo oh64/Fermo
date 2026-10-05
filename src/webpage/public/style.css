@@ -1917,6 +1917,8 @@ textarea:focus {
 }
 
 .inboxList {
+	flex: 1 1 auto;
+	min-height: 0;
 	gap: 6px;
 	padding-right: 2px;
 	overflow-y: auto;
@@ -4308,7 +4310,7 @@ span .quote:last-of-type .quoteline {
 	position: relative;
 	padding: 1px 2px;
 	border-radius: 4px;
-	color: transparent;
+	color: color-mix(in srgb, var(--userbg) 75%, var(--primary-text));
 	background-image: var(--userbg, linear-gradient(var(--primary-text), var(--primary-text)));
 	background-clip: text;
 	cursor: pointer;
