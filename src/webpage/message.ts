@@ -86,6 +86,14 @@ function getClientLabelFromNonce(nonce?: string): string | undefined {
 	if (head.startsWith("fermo-")) {
 		return "Fermo";
 	}
+	if (head.startsWith("papillon-")) {
+		const version = head.slice("papillon-".length).split("-")[0];
+		return version ? `Papillon ${version}` : "Papillon";
+	}
+	if (head.startsWith("fuzzyclient")) {
+		const version = second.replace(/^build:/, "");
+		return version ? `Fuzzy ${version}` : "Fuzzy";
+	}
 	if (head.startsWith("hoshi-")) {
 		const version = head.slice("hoshi-".length).split("|")[0];
 		return version ? `Hoshi ${version}` : "Hoshi";

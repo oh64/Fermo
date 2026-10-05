@@ -242,13 +242,6 @@ if (window.location.pathname.startsWith("/channels")) {
 		}
 		//console.log(e.state,"state:3")
 	});
-	let nonceMap = new Map<string, string>();
-	//@ts-expect-error unused right now, not needed
-	function getNonce(id: string) {
-		const nonce = nonceMap.get(id) || Math.floor(Math.random() * 1000000000) + "";
-		nonceMap.set(id, nonce);
-		return nonce;
-	}
 	const markdown = new MarkDown("", thisUser);
 	async function sendMessage(channel: Channel, content: string) {
 		if (!channel.canMessageRightNow()) return;
@@ -283,7 +276,6 @@ if (window.location.pathname.startsWith("/channels")) {
 						embeds: [], // Add an empty array for the embeds property
 						replyingto: replyingTo,
 						sticker_ids: [],
-						//nonce: getNonce(channel.id),
 					},
 					(res) => {
 						if (res === "Ok") {
@@ -313,7 +305,6 @@ if (window.location.pathname.startsWith("/channels")) {
 			typebox.markdown.boxupdate(Infinity);
 			channel.setDraft(content);
 		}
-		nonceMap.delete(channel.id);
 	}
 	const mobileSend = document.getElementById("mobileSend");
 	if (mobileSend) {
