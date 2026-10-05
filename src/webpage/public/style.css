@@ -4310,7 +4310,7 @@ span .quote:last-of-type .quoteline {
 	position: relative;
 	padding: 1px 2px;
 	border-radius: 4px;
-	color: color-mix(in srgb, var(--userbg) 75%, var(--primary-text));
+	color: transparent;
 	background-image: var(--userbg, linear-gradient(var(--primary-text), var(--primary-text)));
 	background-clip: text;
 	cursor: pointer;
