@@ -1272,6 +1272,7 @@ class Message extends SnowFlake {
 							const pronounspan = document.createElement("span");
 							pronounspan.classList.add("pronouns");
 							pronounspan.textContent = `(${pronouns})`;
+							new Hover(memberpronouns).addEvent(pronounspan);
 							(icon || username).after(pronounspan);
 						}
 					} else {
