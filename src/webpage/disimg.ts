@@ -4,6 +4,7 @@ import {removeAni} from "./utils/utils.js";
 class ImagesDisplay {
 	files: File[];
 	index = 0;
+	private zoomControls?: {zoomIn: () => void; zoomOut: () => void; reset: () => void};
 	constructor(files: File[], index = 0) {
 		this.files = files;
 		this.index = index;
@@ -64,6 +65,17 @@ class ImagesDisplay {
 			translateY = 0;
 			refreshBaseSize();
 			updateTransform();
+		};
+
+		const zoomBy = (delta: number) => {
+			const oldScale = scale;
+			scale = Math.max(1, Math.min(10, scale + delta));
+			if (scale !== oldScale) updateTransform();
+		};
+		this.zoomControls = {
+			zoomIn: () => zoomBy(0.25),
+			zoomOut: () => zoomBy(-0.25),
+			reset,
 		};
 
 		const getDistance = (a: {x: number; y: number}, b: {x: number; y: number}) =>
@@ -251,6 +263,16 @@ class ImagesDisplay {
 		this.background.onkeydown = (e) => {
 			if (e.key === "Escape") {
 				this.hide();
+				return;
+			}
+			const controls = this.zoomControls;
+			if (!controls || e.ctrlKey || e.metaKey || e.altKey) return;
+			if (e.key === "+" || e.key === "=") {
+				e.preventDefault();
+				controls.zoomIn();
+			} else if (e.key === "-" || e.key === "_") {
+				e.preventDefault();
+				controls.zoomOut();
 			}
 		};
 		document.body.append(this.background);
