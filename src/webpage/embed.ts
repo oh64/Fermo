@@ -7,6 +7,7 @@ import {I18n} from "./i18n.js";
 import {ImagesDisplay} from "./disimg.js";
 import {File} from "./file.js";
 import {CDNParams} from "./utils/cdnParams.js";
+import {originMatches, parseHttpUrl} from "./utils/safety.js";
 
 class Embed {
 	type: string;
@@ -101,7 +102,8 @@ class Embed {
 			if (this.json.author.icon_url) {
 				const img = document.createElement("img");
 				img.classList.add("authorEmbedImg");
-				this.localuser.refreshIfNeeded(this.json.author.icon_url).then((url) => {
+				const iconsrc = this.json.author.proxy_icon_url || this.json.author.icon_url;
+				this.localuser.refreshIfNeeded(iconsrc).then((url) => {
 					if (this.json.author) this.json.author.icon_url = url;
 					img.src = url;
 				});
@@ -158,24 +160,18 @@ class Embed {
 			if (this.json.image.height) {
 				img.height = this.json.image.height;
 			}
-			this.localuser.refreshIfNeeded(this.json.image.url).then((url) => {
-				if (this.json.image) this.json.image.url = url;
-				if (!this.json.image?.proxy_url) img.src = url;
+			const imagesrc = this.json.image.proxy_url || this.json.image.url;
+			this.localuser.refreshIfNeeded(imagesrc).then((url) => {
+				img.src = url;
 			});
-			if (this.json.image.proxy_url) {
-				this.localuser.refreshIfNeeded(this.json.image.url).then((url) => {
-					if (this.json.image) this.json.image.url = url;
-					img.src = url;
-				});
-			}
 			embed.append(img);
 		}
 		if (this.json.footer || this.json.timestamp) {
 			const footer = document.createElement("div");
 			if (this.json?.footer?.icon_url) {
 				const img = document.createElement("img");
-				this.localuser.refreshIfNeeded(this.json.footer.icon_url).then((url) => {
-					if (this.json.footer) this.json.footer.icon_url = url;
+				const iconsrc = this.json.footer.proxy_icon_url || this.json.footer.icon_url;
+				this.localuser.refreshIfNeeded(iconsrc).then((url) => {
 					img.src = url;
 				});
 				img.classList.add("embedicon");
@@ -314,27 +310,28 @@ class Embed {
 		const div = document.createElement("div");
 		div.classList.add("embed", "inviteEmbed", "flexttb");
 		const json1 = this.json.invite;
-		(async () => {
+		const fallback = () => {
+			div.classList.remove("embed", "inviteEmbed", "flexttb");
+			div.append(this.generateLink());
+		};
+		const load = async () => {
 			let json: invitejson;
 			let info: {cdn: string; api: string};
 			if (!this.invcache) {
 				if (!json1) {
-					div.classList.remove("embed", "inviteEmbed", "flexttb");
-					div.append(this.generateLink());
+					fallback();
 					return;
 				}
 				const tempinfo = await getapiurls(json1.url);
 
 				if (!tempinfo) {
-					div.classList.remove("embed", "inviteEmbed", "flexttb");
-					div.append(this.generateLink());
+					fallback();
 					return;
 				}
 				info = tempinfo;
 				const res = await fetch(info.api + "/invites/" + json1.code);
 				if (!res.ok) {
-					div.classList.remove("embed", "inviteEmbed", "flexttb");
-					div.append(this.generateLink());
+					fallback();
 					return;
 				}
 				json = (await res.json()) as invitejson;
@@ -343,8 +340,7 @@ class Embed {
 				[json, info] = this.invcache;
 			}
 			if (!json) {
-				div.append(this.generateLink());
-				div.classList.remove("embed", "inviteEmbed", "flexttb");
+				fallback();
 				return;
 			}
 			if (json.guild.banner) {
@@ -410,12 +406,32 @@ class Embed {
 						params.set("instance", this.json.invite.url);
 						const encoded = params.toString();
 						const url = `${location.origin}/invite/${this.json.invite.code}?${encoded}`;
-						window.open(url, "_blank");
+						window.open(url, "_blank", "noopener noreferrer");
 					}
 				}
 			};
-		})();
+		};
+		if (this.isOwnInstance(json1?.url)) {
+			void load();
+		} else {
+			const reveal = document.createElement("button");
+			reveal.classList.add("acceptinvbutton");
+			reveal.textContent = I18n.invite.showPreview();
+			div.append(reveal);
+			reveal.onclick = () => {
+				div.replaceChildren();
+				div.classList.add("embed", "inviteEmbed", "flexttb");
+				void load();
+			};
+		}
 		return div;
+	}
+	/** True if the given url points at the instance we are logged in to. */
+	isOwnInstance(url: string | undefined): boolean {
+		if (!url || !this.localuser) return false;
+		const parsed = parseHttpUrl(url);
+		if (!parsed) return false;
+		return originMatches(parsed, [this.localuser.info.api, this.localuser.info.wellknown]);
 	}
 	generateArticle() {
 		const colordiv = document.createElement("div");
@@ -459,11 +475,12 @@ class Embed {
 			if (this.json.video) {
 				img.onclick = async () => {
 					if (this.json.video) {
-						const url = new URL(this.json.video.url);
-						if (url.host !== "youtube.com") return;
+						const url = parseHttpUrl(this.json.video.url);
+						if (!url || url.protocol !== "https:" || url.host !== "youtube.com") return;
 						img.remove();
 						const iframe = document.createElement("iframe");
-						iframe.src = this.json.video.url + "?autoplay=1";
+						url.searchParams.set("autoplay", "1");
+						iframe.src = url.href;
 						iframe.allowFullscreen = true;
 						if (this.json.thumbnail.width && this.json.thumbnail.height) {
 							iframe.style.width = this.json.thumbnail.width + "px";

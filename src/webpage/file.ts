@@ -4,6 +4,7 @@ import {ImagesDisplay} from "./disimg.js";
 import {makePlayBox, MediaPlayer} from "./media.js";
 import {I18n} from "./i18n.js";
 import {createImg} from "./utils/utils.js";
+import {isViewableUrl} from "./utils/safety.js";
 class File {
 	readonly owner: Message | null;
 	id: string;
@@ -266,10 +267,12 @@ class File {
 		const nametd = document.createElement("td");
 		if (src) {
 			const a = document.createElement("a");
-			a.href = src;
+			if (isViewableUrl(src)) {
+				a.href = src;
+			}
 			if (url)
 				url.then((_) => {
-					a.href = _;
+					if (isViewableUrl(_)) a.href = _;
 				});
 			a.textContent = this.filename;
 			nametd.append(a);

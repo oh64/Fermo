@@ -6,6 +6,7 @@ import {I18n} from "./i18n.js";
 import {Dialog} from "./settings.js";
 import {Contextmenu} from "./contextmenu.js";
 import {normalizeInviteLink} from "./utils/inviteUtils.js";
+import {originMatches, parseLinkUrl} from "./utils/safety.js";
 
 const ESCAPE_CHARS = new Set("\\`{}[]()<>*_#+-.!|@");
 const BULLET_CHARS = new Set("*+- ");
@@ -610,7 +611,8 @@ class MarkDown {
 					build = build.slice(0, -1);
 					j--;
 				}
-				if (URL.canParse(build)) {
+				const scheme = build.slice(0, 8).toLowerCase();
+				if ((scheme.startsWith("https://") || scheme.startsWith("http://")) && URL.canParse(build)) {
 					build = normalizeInviteLink(build);
 					appendcurrent();
 					const a = document.createElement("a");
@@ -1142,6 +1144,26 @@ class MarkDown {
 		box.addEventListener("blur", () => {
 			deadKeyPending = false;
 		});
+		let copiedInApp: {text: string; markup: string} | undefined;
+		const copyHandler = (_: ClipboardEvent) => {
+			const selection = window.getSelection();
+			if (!selection || !selection.rangeCount) return;
+			copiedInApp = undefined;
+			try {
+				const data = _.clipboardData?.getData("text/html");
+				if (!data) return;
+				const text = selection.toString();
+				if (!text) return;
+				const doc = new DOMParser().parseFromString(data, "text/html");
+				if (MarkDown.gatherBoxText(doc.body)) {
+					copiedInApp = {text, markup: data};
+				}
+			} catch {
+				copiedInApp = undefined;
+			}
+		};
+		box.addEventListener("copy", copyHandler);
+		box.addEventListener("cut", copyHandler);
 		box.onpaste = (_) => {
 			if (!_.clipboardData) return;
 			const types = Array.from(_.clipboardData.types);
@@ -1149,17 +1171,16 @@ class MarkDown {
 				_.preventDefault();
 				return;
 			}
-			let txt = "";
-			if (types.includes("text/html")) {
-				const data = _.clipboardData.getData("text/html");
-				const html = new DOMParser().parseFromString(data, "text/html");
-				txt = MarkDown.gatherBoxText(html.body);
-			} else if (types.includes("text/plain")) {
-				txt = _.clipboardData.getData("text/plain");
-			} else {
+			if (!types.includes("text/plain")) {
 				_.preventDefault();
 				return;
 			}
+			let txt = _.clipboardData.getData("text/plain");
+			if (copiedInApp && copiedInApp.text === txt) {
+				const doc = new DOMParser().parseFromString(copiedInApp.markup, "text/html");
+				txt = MarkDown.gatherBoxText(doc.body);
+			}
+			copiedInApp = undefined;
 			_.preventDefault();
 			const selection = window.getSelection();
 			if (!selection || !selection.rangeCount) return;
@@ -1284,6 +1305,7 @@ class MarkDown {
 		]);
 	}
 	static isTrustedHost(host: string) {
+		if (!host) return false;
 		if (this.trustedDomains.has(host)) return true;
 		for (const domain of this.trustedDomains) {
 			if (domain.startsWith("*.") || domain.startsWith("*")) {
@@ -1302,6 +1324,25 @@ class MarkDown {
 
 		localStorage.setItem("trustedDomains", domains);
 	}
+	/** True if the element sits inside a spoiler that has not been revealed yet. */
+	static isSpoiled(elm: HTMLElement): boolean {
+		let parent: HTMLElement | null = elm;
+		while (parent) {
+			if (parent.classList.contains("unspoiled")) break;
+			if (parent.classList.contains("spoiler")) return true;
+			parent = parent.parentElement;
+		}
+		return false;
+	}
+	/**
+	 * True if the url points at us, so that it may be turned into an in-app
+	 * navigation instead of an external one
+	 */
+	static isOwnOrigin(Url: URL, localuser: Localuser | null): boolean {
+		if (Url.origin === location.origin) return true;
+		if (!localuser?.info) return false;
+		return originMatches(Url, [localuser.info.api, localuser.info.wellknown]);
+	}
 	static safeLink(
 		elm: HTMLElement,
 		url: string,
@@ -1310,16 +1351,28 @@ class MarkDown {
 		if (elm instanceof HTMLAnchorElement) {
 			elm.rel = "noopener noreferrer";
 		}
-		if (URL.canParse(url)) {
-			const Url = new URL(url);
-			if (localuser) {
-				const [_, _2, ...path] = Url.pathname.split("/");
-
+		const Url = parseLinkUrl(url);
+		if (!Url) {
+			console.warn("Refusing to make a link out of", url);
+			return;
+		}
+		const {host} = Url;
+		if (Url.protocol === "mailto:") {
+			if (elm instanceof HTMLAnchorElement) {
+				elm.href = url;
+			}
+			return;
+		}
+		if (localuser && host && this.isOwnOrigin(Url, localuser)) {
+			const [, section, ...path] = Url.pathname.split("/");
+			if (section === "channels") {
 				const guild = localuser.guildids.get(path[0]);
 				const channel = guild?.getChannel(path[1]);
 				if (channel) {
 					const message = isNaN(+path[2]) ? undefined : path[2];
 					elm.onmouseup = (_) => {
+						if (_.button === 2) return;
+						if (this.isSpoiled(elm)) return;
 						if (message) channel.focus(message);
 						else channel.goToBottom();
 					};
@@ -1330,52 +1383,47 @@ class MarkDown {
 					}
 				}
 			}
-			if (elm instanceof HTMLAnchorElement && this.isTrustedHost(Url.host)) {
-				elm.href = url;
-				elm.target = "_blank";
-				return;
-			}
-			elm.onmouseup = (_) => {
-				let parent: HTMLElement | null = elm;
-				while (parent) {
-					if (parent.classList.contains("unspoiled")) break;
-					if (parent.classList.contains("spoiler")) return;
-					parent = parent.parentElement;
-				}
-				if (_.button === 2) return;
-				function open() {
-					const proxy = window.open(url, "_blank");
-					if (proxy && _.button === 1) {
-						proxy.focus();
-					} else if (proxy) {
-						window.focus();
-					}
-				}
-				if (this.isTrustedHost(Url.host)) {
-					open();
-				} else {
-					const full = new Dialog("");
-					full.options.addTitle(I18n.leaving());
-					full.options.addText(I18n.goingToURL(Url.host));
-					const options = full.options.addOptions("", {ltr: true});
-					options.addButtonInput("", I18n.nevermind(), () => full.hide());
-					options.addButtonInput("", I18n.goThere(), () => {
-						open();
-						full.hide();
-					});
-					options.addButtonInput("", I18n.goThereTrust(), () => {
-						open();
-						full.hide();
-						this.trustedDomains.add(Url.host);
-						this.saveTrusted();
-					});
-					full.show();
-					full.background.deref()!.style.zIndex = "300";
-				}
-			};
-		} else {
-			throw new Error(url + " is not a valid URL");
 		}
+		if (elm instanceof HTMLAnchorElement && this.isTrustedHost(host)) {
+			elm.href = url;
+			elm.target = "_blank";
+			return;
+		}
+		elm.onmouseup = (_) => {
+			if (_.button === 2) return;
+			if (this.isSpoiled(elm)) return;
+			function open() {
+				const proxy = window.open(url, "_blank", "noopener noreferrer");
+				if (proxy && _.button === 1) {
+					proxy.focus();
+				} else if (proxy) {
+					window.focus();
+				}
+			}
+			if (this.isTrustedHost(host)) {
+				open();
+			} else {
+				const full = new Dialog("");
+				full.options.addTitle(I18n.leaving());
+				full.options.addText(I18n.goingToURL(host));
+				const options = full.options.addOptions("", {ltr: true});
+				options.addButtonInput("", I18n.nevermind(), () => full.hide());
+				options.addButtonInput("", I18n.goThere(), () => {
+					open();
+					full.hide();
+				});
+				options.addButtonInput("", I18n.goThereTrust(), () => {
+					open();
+					full.hide();
+					if (host) {
+						this.trustedDomains.add(host);
+						this.saveTrusted();
+					}
+				});
+				full.show();
+				full.background.deref()!.style.zIndex = "300";
+			}
+		};
 	}
 	/*
 	static replace(base: HTMLElement, newelm: HTMLElement) {

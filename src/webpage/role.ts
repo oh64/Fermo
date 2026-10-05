@@ -8,6 +8,7 @@ import {OptionsElement, Buttons, Dialog, ColorInput} from "./settings.js";
 import {Contextmenu} from "./contextmenu.js";
 import {Channel} from "./channel.js";
 import {I18n} from "./i18n.js";
+import {isUnsafeJsonKey} from "./utils/safety.js";
 
 class Role extends SnowFlake {
 	permissions: Permissions;
@@ -32,6 +33,9 @@ class Role extends SnowFlake {
 		this.headers = owner.headers;
 		this.info = owner.info;
 		for (const thing of Object.keys(json)) {
+			if (isUnsafeJsonKey(thing)) {
+				continue;
+			}
 			if (thing === "id") {
 				continue;
 			}
@@ -89,6 +93,9 @@ class Role extends SnowFlake {
 	}
 	newJson(json: rolesjson) {
 		for (const thing of Object.keys(json)) {
+			if (isUnsafeJsonKey(thing)) {
+				continue;
+			}
 			if (thing === "id" || thing === "permissions") {
 				continue;
 			}

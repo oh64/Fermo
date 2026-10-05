@@ -6,6 +6,7 @@ import {Member} from "../member.js";
 import {Message} from "../message.js";
 import {User} from "../user.js";
 import {removeAni} from "../utils/utils.js";
+import {parseLinkUrl} from "../utils/safety.js";
 import {
 	buttonTypes,
 	report,
@@ -167,9 +168,10 @@ export class ReportMenu {
 				break;
 			}
 		}
+		const sameInstance = this.postbackUrl.origin === new URL(this.info.api).origin;
 		const res = await fetch(this.postbackUrl, {
 			method: "POST",
-			headers: this.localuser.headers,
+			headers: sameInstance ? this.localuser.headers : {},
 			body: JSON.stringify(realBody),
 		});
 		if (res.ok) {
@@ -274,7 +276,12 @@ class ReportNode {
 					const button = document.createElement("button");
 					button.textContent = data.link_text;
 					button.onclick = () => {
-						window.open(data.url, "_blank")?.focus();
+						const url = parseLinkUrl(data.url);
+						if (!url) {
+							console.warn("Report menu asked for an unsafe url:", data.url);
+							return;
+						}
+						window.open(url.href, "_blank", "noopener noreferrer")?.focus();
 					};
 					return button;
 				})

@@ -80,6 +80,7 @@ import {
 import {initSentry, setSentryUser} from "./utils/sentry.js";
 import {PromiseLock} from "./utils/promiseLock.js";
 import {CDNParams} from "./utils/cdnParams.js";
+import {parseHttpUrl, randomBase32} from "./utils/safety.js";
 import {SnowFlake} from "./snowflake.js";
 type traceObj = {
 	micros: number;
@@ -3420,10 +3421,7 @@ class Localuser {
 					});
 				} else {
 					addToGrid(I18n.localuser["2faEnable"](), async () => {
-						let secret = "";
-						for (let i = 0; i < 18; i++) {
-							secret += "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[Math.floor(Math.random() * 32)];
-						}
+						const secret = randomBase32(32);
 						const form = security.addSubForm(
 							I18n.localuser.setUp2fa(),
 							(_: any) => {
@@ -3690,7 +3688,9 @@ class Localuser {
 										},
 									);
 									const connectionJSON = await connectionRes.json();
-									window.open(connectionJSON.url, "_blank", "noopener noreferrer");
+									if (parseHttpUrl(connectionJSON.url)) {
+										window.open(connectionJSON.url, "_blank", "noopener noreferrer");
+									}
 								});
 							} else {
 								container.classList.add("disabled");

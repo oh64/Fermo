@@ -484,6 +484,7 @@
 		"never": "Never",
 		"noAccount": "Create an account to accept the invite",
 		"notFound": "Invite could not be found",
+		"showPreview": "Show invite preview",
 		"subtext": "to $1 in $2",
 		"used": "Used $1"
 	},

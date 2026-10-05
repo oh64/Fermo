@@ -28,6 +28,7 @@ import {
 import {Direct} from "./direct.js";
 import {Permissions} from "./permissions.js";
 import {Channel} from "./channel.js";
+import {isHttpUrl, isUnsafeJsonKey} from "./utils/safety.js";
 import {getDeveloperSettings} from "./utils/storage/devSettings";
 import {ReportMenu} from "./reporting/report.js";
 import {CDNParams} from "./utils/cdnParams.js";
@@ -970,6 +971,9 @@ class User extends SnowFlake {
 			});
 		}
 		for (const key of Object.keys(json)) {
+			if (isUnsafeJsonKey(key)) {
+				continue;
+			}
 			if (key === "bio") {
 				const bioText = json[key] == null ? "" : String(json[key]);
 				this.bio = new MarkDown(bioText, this.localuser);
@@ -1135,8 +1139,7 @@ class User extends SnowFlake {
 		}
 	}
 	async getBadges() {
-		let i = 0;
-		let flagbits = this.public_flags;
+		const flagbits = this.public_flags;
 		const ids = [
 			"staff",
 			"partner",
@@ -1166,16 +1169,14 @@ class User extends SnowFlake {
 			"legacy_username",
 			"quest_completed",
 		];
-		let badgeids: string[] = [];
-		while (flagbits !== 0) {
-			if (flagbits & 1) {
+		const badgeids: string[] = [];
+		for (let i = 0; i < ids.length; i++) {
+			if (flagbits & (2 ** i)) {
 				badgeids.push(ids[i]);
 			}
-			flagbits >>= 1;
-			i++;
 		}
 		if (this.badge_ids) {
-			badgeids = badgeids.concat(this.badge_ids);
+			badgeids.push(...this.badge_ids);
 		}
 
 		let badges: {
@@ -1288,7 +1289,9 @@ class User extends SnowFlake {
 			const maintainer = document.createElement("p");
 			if (botInfo.maintainer_link) {
 				const maintainerLink = document.createElement("a");
-				maintainerLink.href = botInfo.maintainer_link;
+				if (isHttpUrl(botInfo.maintainer_link)) {
+					maintainerLink.href = botInfo.maintainer_link as string;
+				}
 				maintainerLink.target = "_blank";
 				maintainerLink.rel = "noopener noreferrer";
 				maintainerLink.textContent = botInfo.maintainer;
@@ -1708,7 +1711,7 @@ class User extends SnowFlake {
 				}
 				const hover = new Hover(hovertxt);
 				hover.addEvent(badge);
-				if (badgejson.link && badge instanceof HTMLAnchorElement) {
+				if (badgejson.link && badge instanceof HTMLAnchorElement && isHttpUrl(badgejson.link)) {
 					badge.href = badgejson.link;
 				}
 				badgediv.append(badge);
@@ -2051,7 +2054,7 @@ class User extends SnowFlake {
 				}
 				const hover = new Hover(hovertxt);
 				hover.addEvent(badge);
-				if (badgejson.link && badge instanceof HTMLAnchorElement) {
+				if (badgejson.link && badge instanceof HTMLAnchorElement && isHttpUrl(badgejson.link)) {
 					badge.href = badgejson.link;
 				}
 				badgediv.append(badge);

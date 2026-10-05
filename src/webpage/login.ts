@@ -93,11 +93,12 @@ export async function makeLogin(
 					return;
 				}
 				const redir = new URLSearchParams(window.location.search).get("goback");
-				if (redir && (!URL.canParse(redir) || new URL(redir).host === window.location.host)) {
-					window.location.href = redir;
-				} else {
-					window.location.href = "/channels/@me";
+				let target: string | undefined;
+				if (redir && URL.canParse(redir, location.href)) {
+					const resolved = new URL(redir, location.href);
+					if (resolved.origin === location.origin) target = resolved.href;
 				}
+				window.location.href = target ?? "/channels/@me";
 			} else {
 				//@ts-ignore
 				//TODO just type this to get rid of the ignore :P

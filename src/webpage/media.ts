@@ -2,11 +2,13 @@ import {Contextmenu} from "./contextmenu.js";
 import {I18n} from "./i18n.js";
 import {Dialog} from "./settings.js";
 import {ProgressiveArray} from "./utils/progessiveLoad.js";
+import {isViewableUrl} from "./utils/safety.js";
 const menu = new Contextmenu<media, undefined>("media");
 menu.addButton(
 	() => I18n.media.download(),
 	function () {
 		const a = document.createElement("a");
+		if (!isViewableUrl(this.src)) return;
 		a.href = this.src;
 		a.download = this.filename;
 		a.click();

@@ -1,0 +1,73 @@
+/**
+ * Authors: oh64
+ * Helpers for handling data we do not control
+ */
+
+/** Schemes a link is allowed to point at. */
+const LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
+/** Schemes that may be loaded as a subresource or put in an href. */
+const HTTP_SCHEMES = new Set(["http:", "https:"]);
+
+function parseWithScheme(url: string, schemes: Set<string>): URL | null {
+	if (!url || !URL.canParse(url)) return null;
+	const parsed = new URL(url);
+	return schemes.has(parsed.protocol) ? parsed : null;
+}
+
+/**
+ * Parse a url that is about to become a link or be passed to window.open
+ */
+export function parseLinkUrl(url: string | undefined): URL | null {
+	if (!url) return null;
+	return parseWithScheme(url, LINK_SCHEMES);
+}
+
+/**
+ * Parse a url that is about to be loaded by the browser or set as an href
+ */
+export function parseHttpUrl(url: string | undefined): URL | null {
+	if (!url) return null;
+	return parseWithScheme(url, HTTP_SCHEMES);
+}
+
+/** True if the url is a well formed http(s) url */
+export function isHttpUrl(url: string | undefined): boolean {
+	return parseHttpUrl(url) !== null;
+}
+
+/**
+ * True if the url may be put in an href for viewing or downloading
+ */
+export function isViewableUrl(url: string | undefined): boolean {
+	if (!url) return false;
+	return parseHttpUrl(url) !== null || url.startsWith("blob:");
+}
+
+/** True if url's origin matches the origin of any of the given base urls */
+export function originMatches(url: URL, bases: (string | undefined)[]): boolean {
+	for (const base of bases) {
+		if (!base) continue;
+		try {
+			if (new URL(base).origin === url.origin) return true;
+		} catch {
+			// malformed base, skip it
+		}
+	}
+	return false;
+}
+
+const UNSAFE_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+export function isUnsafeJsonKey(key: string): boolean {
+	return UNSAFE_KEYS.has(key);
+}
+
+/** A random base32 string */
+export function randomBase32(length: number): string {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+	const bytes = crypto.getRandomValues(new Uint8Array(length));
+	let out = "";
+	for (const byte of bytes) {
+		out += alphabet[byte % 32];
+	}
+	return out;
+}

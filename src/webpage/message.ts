@@ -28,6 +28,7 @@ import {Components} from "./interactions/compontents.js";
 import {ImagesDisplay} from "./disimg";
 import {ReportMenu} from "./reporting/report.js";
 import {getDeveloperSettings} from "./utils/storage/devSettings.js";
+import {isUnsafeJsonKey} from "./utils/safety.js";
 import {AutoTranslationService} from "./services/autoTranslation.js";
 import {
 	getActiveTranslationLang,
@@ -503,6 +504,9 @@ class Message extends SnowFlake {
 	giveData(messagejson: messagejson) {
 		const func = this.channel.infinite.snapBottom();
 		for (const thing of Object.keys(messagejson)) {
+			if (isUnsafeJsonKey(thing)) {
+				continue;
+			}
 			if (thing === "attachments") {
 				this.attachments = [];
 				for (const thing of messagejson.attachments) {
