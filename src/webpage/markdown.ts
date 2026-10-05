@@ -113,7 +113,13 @@ class MarkDown {
 	}
 	makeHTML({keep = this.keep, stdsize = this.stdsize} = {}) {
 		const html = this.markdown(this.txt, {keep, stdsize});
-		if (!keep && this.txt.toLowerCase().includes("gae")) applyGaeRainbow(html);
+		if (
+			!keep &&
+			!this.localuser?.perminfo?.user?.gradientColors &&
+			this.txt.toLowerCase().includes("gae")
+		) {
+			applyGaeRainbow(html);
+		}
 		return html;
 	}
 	static _emojiMap: Map<string, {name: string; emoji: string}> | null = null;
