@@ -10,7 +10,7 @@ import {originMatches, parseLinkUrl} from "./utils/safety.js";
 
 const ESCAPE_CHARS = new Set("\\`{}[]()<>*_#+-.!|@");
 const BULLET_CHARS = new Set("*+- ");
-const LINK_END_CHARS = new Set("\\<>|[] \n(){}");
+const LINK_END_CHARS = new Set("\\<>|[] \n(){}（）");
 const NUMBERS = new Set(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 const ANGLE_INVALID = new Set([">", "<"]);
 const ALLOWED_PROTOCOLS = new Set(["https:", "http:"]);
@@ -1008,26 +1008,27 @@ class MarkDown {
 					build += txt[j];
 
 					if (partsFound === 0 && txt[j] === "]") {
-						if (
-							(txt[j + 1] === "(" &&
-								txt[j + 2] === "h" &&
-								txt[j + 3] === "t" &&
-								txt[j + 4] === "t" &&
-								txt[j + 5] === "p" &&
-								(txt[j + 6] === "s" || txt[j + 6] === ":")) ||
-							(txt[j + 1] === "(" &&
-								txt[j + 2] === "<" &&
-								txt[j + 3] === "h" &&
-								txt[j + 4] === "t" &&
-								txt[j + 5] === "t" &&
-								txt[j + 6] === "p" &&
-								(txt[j + 7] === "s" || txt[j + 7] === ":"))
-						) {
+						const open = txt[j + 1];
+						const isOpen = open === "(" || open === "（";
+						const isHttp =
+							txt[j + 2] === "h" &&
+							txt[j + 3] === "t" &&
+							txt[j + 4] === "t" &&
+							txt[j + 5] === "p" &&
+							(txt[j + 6] === "s" || txt[j + 6] === ":");
+						const isAngleHttp =
+							txt[j + 2] === "<" &&
+							txt[j + 3] === "h" &&
+							txt[j + 4] === "t" &&
+							txt[j + 5] === "t" &&
+							txt[j + 6] === "p" &&
+							(txt[j + 7] === "s" || txt[j + 7] === ":");
+						if (isOpen && (isHttp || isAngleHttp)) {
 							partsFound++;
 						} else {
 							break;
 						}
-					} else if (partsFound === 1 && txt[j] === ")") {
+					} else if (partsFound === 1 && (txt[j] === ")" || txt[j] === "）")) {
 						partsFound++;
 						break;
 					}
@@ -1036,7 +1037,7 @@ class MarkDown {
 					appendcurrent();
 
 					const parts = build.match(
-						/^\[(.+)\]\(<?(https?:[^)\s]+?)>?(?:\s+(?:"([^"]+)"|'([^']+)'|([^\)]+)))?\)$/,
+						/^\[(.+)\][（(]<?(https?:[^)）\s]+?)>?(?:\s+(?:"([^"]+)"|'([^']+)'|([^)）]+)))?[）)]$/,
 					);
 					if (parts) {
 						const linkElem = document.createElement("a");
