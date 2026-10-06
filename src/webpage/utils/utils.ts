@@ -279,7 +279,6 @@ export function trimswitcher() {
 		}
 	}
 	localStorage.setItem("userinfos", JSON.stringify(json));
-	console.log(json);
 }
 export function adduser(user: typeof Specialuser.prototype.json): Specialuser {
 	const suser = new Specialuser(user);

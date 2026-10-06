@@ -61,6 +61,15 @@ export function isUnsafeJsonKey(key: string): boolean {
 	return UNSAFE_KEYS.has(key);
 }
 
+export function isAssignableJsonKey(target: object, key: string): boolean {
+	let proto: object | null = Object.getPrototypeOf(target);
+	while (proto && proto !== Object.prototype) {
+		if (Object.prototype.hasOwnProperty.call(proto, key)) return false;
+		proto = Object.getPrototypeOf(proto);
+	}
+	return true;
+}
+
 /** A random base32 string */
 export function randomBase32(length: number): string {
 	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

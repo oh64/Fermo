@@ -3,6 +3,8 @@ import {Dialog, FormError} from "./settings.js";
 await I18n.done;
 const info = JSON.parse(localStorage.getItem("instanceinfo") as string);
 
+let recoveryToken: string | undefined = undefined;
+
 function makeMenu2(email: string | void) {
 	const d2 = new Dialog("");
 	d2.options.addTitle(I18n.login.recovery());
@@ -29,7 +31,7 @@ function makeMenu2(email: string | void) {
 	const p2 = opt.addTextInput(I18n.login.enterPAgain(), "password2", {password: true});
 	opt.addPreprocessor((e) => {
 		const obj = e as unknown as {password: string; password2?: string; token?: string};
-		const token = obj.token || window.location.href;
+		const token = obj.token || recoveryToken || window.location.href;
 		if (URL.canParse(token)) {
 			obj.token = new URLSearchParams(token.split("#")[1]).get("token") as string;
 		}
@@ -90,12 +92,14 @@ function makeMenu1() {
 	});
 	d.show(false);
 }
-if (window.location.pathname.startsWith("/reset"))
-	if (
-		window.location.href.split("#").length == 2 &&
-		new URLSearchParams(window.location.href.split("#")[1]).has("token")
-	) {
+if (window.location.pathname.startsWith("/reset")) {
+	const parts = window.location.href.split("#");
+	const fragmentParams = new URLSearchParams(parts[1] || "");
+	if (parts.length == 2 && fragmentParams.has("token")) {
+		recoveryToken = fragmentParams.get("token") || undefined;
+		history.replaceState(history.state, "", window.location.pathname + window.location.search);
 		makeMenu2();
 	} else {
 		makeMenu1();
 	}
+}

@@ -3,6 +3,15 @@ import {resolve} from "path";
 import {readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, statSync} from "fs";
 import {execSync} from "child_process";
 
+const SECURITY_HEADERS = `/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://js.hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://*.hcaptcha.com https://newassets.hcaptcha.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Permissions-Policy: camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()
+`;
+
 function generateLangs() {
 	const translationsDir = resolve(__dirname, "translations");
 	const outputDir = resolve(__dirname, "src/webpage/translations");
@@ -88,7 +97,6 @@ function generateBuildFiles() {
 	const distDir = resolve(__dirname, "dist/webpage");
 	const srcDir = resolve(__dirname, "src/webpage");
 	const revision = getBuildVersion();
-
 	writeFileSync(resolve(distDir, "getupdates"), revision);
 	patchStylesheetCacheBusting(distDir, revision);
 
@@ -98,6 +106,8 @@ function generateBuildFiles() {
 /invite/* /invite 200
 /template/* /template 200`,
 	);
+
+	writeFileSync(resolve(distDir, "_headers"), SECURITY_HEADERS);
 
 	const legacyRuntimeFiles = ["emoji.bin", "manifest.json"];
 	for (const file of legacyRuntimeFiles) {
@@ -155,6 +165,14 @@ export default defineConfig({
 				404: resolve(__dirname, "src/webpage/404.html"),
 				"oauth2/authorize": resolve(__dirname, "src/webpage/oauth2/authorize.html"),
 				"audio/index": resolve(__dirname, "src/webpage/audio/index.html"),
+			},
+			output: {
+				manualChunks(id) {
+					if (id.includes("node_modules/@sentry")) return "sentry";
+					if (id.includes("node_modules/@openpanel")) return "openpanel";
+					if (id.includes("node_modules/cap-widget")) return "cap";
+					return undefined;
+				},
 			},
 		},
 	},

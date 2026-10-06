@@ -322,8 +322,8 @@ class Guild extends SnowFlake {
 		return this.channels.find((_) => _.id === id);
 	}
 	recalcPrivate() {
-		if (this !== this.localuser.lookingguild) return;
-		this.localuser.channelfocus?.slowmode();
+		if (this !== this.localuser.focusGuild) return;
+		this.localuser.focusChannel?.slowmode();
 	}
 	async findAdmin() {
 		const menu = new Dialog(I18n.guild.admins());
@@ -2041,17 +2041,17 @@ class Guild extends SnowFlake {
 		this.noChannel(addstate);
 	}
 	removePrevChannel() {
-		if (this.localuser.channelfocus) {
-			this.localuser.channelfocus.infinite.delete();
+		if (this.localuser.focusChannel) {
+			this.localuser.focusChannel.infinite.delete();
 		}
-		if (this !== this.localuser.lookingguild) {
+		if (this !== this.localuser.focusGuild) {
 			this.loadGuild();
 		}
-		if (this.localuser.channelfocus && this.localuser.channelfocus.myhtml) {
-			this.localuser.channelfocus.myhtml.classList.remove("viewChannel");
+		if (this.localuser.focusChannel && this.localuser.focusChannel.myhtml) {
+			this.localuser.focusChannel.myhtml.classList.remove("viewChannel");
 		}
 		this.prevchannel = undefined;
-		this.localuser.channelfocus = undefined;
+		this.localuser.focusChannel = undefined;
 		Channel.clearScrollWrapLeaks();
 		const replybox = document.getElementById("replybox") as HTMLElement;
 		const typebox = document.getElementById("typebox") as HTMLElement;

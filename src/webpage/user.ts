@@ -28,7 +28,7 @@ import {
 import {Direct} from "./direct.js";
 import {Permissions} from "./permissions.js";
 import {Channel} from "./channel.js";
-import {isHttpUrl, isUnsafeJsonKey} from "./utils/safety.js";
+import {isHttpUrl, isUnsafeJsonKey, isAssignableJsonKey} from "./utils/safety.js";
 import {getDeveloperSettings} from "./utils/storage/devSettings";
 import {ReportMenu} from "./reporting/report.js";
 import {CDNParams} from "./utils/cdnParams.js";
@@ -971,7 +971,7 @@ class User extends SnowFlake {
 			});
 		}
 		for (const key of Object.keys(json)) {
-			if (isUnsafeJsonKey(key)) {
+			if (isUnsafeJsonKey(key) || !isAssignableJsonKey(this, key)) {
 				continue;
 			}
 			if (key === "bio") {
@@ -1098,7 +1098,7 @@ class User extends SnowFlake {
 
 	async block() {
 		await this.changeRelationship(2);
-		const channel = this.localuser.channelfocus;
+		const channel = this.localuser.focusChannel;
 		if (channel) {
 			for (const message of channel.messages) {
 				message[1].generateMessage();
@@ -1108,7 +1108,7 @@ class User extends SnowFlake {
 
 	async unblock() {
 		await this.changeRelationship(0);
-		const channel = this.localuser.channelfocus;
+		const channel = this.localuser.focusChannel;
 		if (channel) {
 			for (const message of channel.messages) {
 				message[1].generateMessage();
@@ -1918,7 +1918,7 @@ class User extends SnowFlake {
 					...high.mutual_friends
 						.map((_) => new User(_, this.localuser))
 						.map((user) => {
-							const html = user.createWidget(this.localuser.lookingguild);
+							const html = user.createWidget(this.localuser.focusGuild);
 							html.onclick = (e) => {
 								e.stopImmediatePropagation();
 								e.preventDefault();

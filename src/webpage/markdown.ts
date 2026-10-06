@@ -1334,15 +1334,22 @@ class MarkDown {
 	}
 	static trustedDomains = this.getTrusted();
 	static getTrusted() {
-		const domains = localStorage.getItem("trustedDomains");
-		if (domains) {
-			return new Set(JSON.parse(domains) as string[]);
-		}
-		return new Set([
+		const defaults = [
 			location.host,
 			"*.sovrahi.com", // Git domain
 			"*.sbar.fyi", // invite
-		]);
+		];
+		const domains = localStorage.getItem("trustedDomains");
+		if (!domains) {
+			return new Set(defaults);
+		}
+		try {
+			const parsed = JSON.parse(domains) as unknown;
+			if (!Array.isArray(parsed)) return new Set(defaults);
+			return new Set(parsed.filter((entry): entry is string => typeof entry === "string"));
+		} catch {
+			return new Set(defaults);
+		}
 	}
 	static isTrustedHost(host: string) {
 		if (!host) return false;

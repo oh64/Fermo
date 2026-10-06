@@ -1,6 +1,6 @@
 import {I18n} from "../i18n.js";
-import {getapiurls} from "../utils/utils.js";
-import {getBulkUsers, Specialuser} from "../utils/utils.js";
+import {findJoinableAccounts} from "../utils/instanceJoin.js";
+import type {Specialuser} from "../utils/utils.js";
 import {Permissions} from "../permissions.js";
 type botjsonfetch = {
 	guilds: {
@@ -45,43 +45,10 @@ type botjsonfetch = {
 	authorized: boolean;
 };
 if (window.location.pathname.startsWith("/oauth2")) {
-	const users = getBulkUsers();
 	const params = new URLSearchParams(window.location.search);
 	const well = params.get("instance") || "https://spacebar.chat";
 	const permstr = params.get("permissions");
-	const joinable: Specialuser[] = [];
-
-	for (const key in users.users) {
-		if (Object.prototype.hasOwnProperty.call(users.users, key)) {
-			const user: Specialuser = users.users[key];
-			if (well && user.serverurls.wellknown.includes(well)) {
-				joinable.push(user);
-			}
-			console.log(user);
-		}
-	}
-
-	let urls: {api: string; cdn: string} | undefined;
-
-	if (!joinable.length && well) {
-		const out = await getapiurls(well);
-		if (out) {
-			urls = out;
-			for (const key in users.users) {
-				if (Object.prototype.hasOwnProperty.call(users.users, key)) {
-					const user: Specialuser = users.users[key];
-					if (user.serverurls.api.includes(out.api)) {
-						joinable.push(user);
-					}
-					console.log(user);
-				}
-			}
-		} else {
-			throw new Error("Someone needs to handle the case where the servers don't exist");
-		}
-	} else {
-		urls = joinable[0].serverurls;
-	}
+	const {joinable, urls} = await findJoinableAccounts(well);
 
 	if (!joinable.length) {
 		document.getElementById("AcceptInvite")!.textContent = "Create an account to invite the bot";
@@ -152,8 +119,6 @@ if (window.location.pathname.startsWith("/oauth2")) {
 	function showAccounts(): void {
 		const table = document.createElement("dialog");
 		for (const user of joinable) {
-			console.log(user.pfpsrc);
-
 			const userinfo = document.createElement("div");
 			userinfo.classList.add("flexltr", "switchtable");
 
@@ -200,11 +165,10 @@ if (window.location.pathname.startsWith("/oauth2")) {
 
 		table.append(td);
 		table.classList.add("flexttb", "accountSwitcher");
-		console.log(table);
 		document.body.append(table);
 	}
 	const user = joinable[0];
-	if (user) {
+	if (user && urls) {
 		fetch(urls.api + "/oauth2/authorize/" + window.location.search, {
 			headers: {
 				Authorization: user.token,

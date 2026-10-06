@@ -1,44 +1,12 @@
 import {I18n} from "./i18n.js";
 import {AccountSwitcher} from "./utils/switcher.js";
-import {createImg, getapiurls} from "./utils/utils.js";
-import {getBulkUsers, Specialuser} from "./utils/utils.js";
+import {createImg, getBulkUsers} from "./utils/utils.js";
+import {findJoinableAccounts} from "./utils/instanceJoin.js";
 if (window.location.pathname.startsWith("/invite"))
 	(async () => {
 		const users = getBulkUsers();
 		const well = new URLSearchParams(window.location.search).get("instance") || "Spacebar";
-		const joinable: Specialuser[] = [];
-
-		for (const key in users.users) {
-			if (Object.prototype.hasOwnProperty.call(users.users, key)) {
-				const user: Specialuser = users.users[key];
-				if (well && user.serverurls.wellknown.includes(well)) {
-					joinable.push(user);
-				}
-				console.log(user);
-			}
-		}
-
-		let urls: {api: string; cdn: string} | undefined;
-
-		if (!joinable.length && well) {
-			const out = await getapiurls(well);
-			if (out) {
-				urls = out;
-				for (const key in users.users) {
-					if (Object.prototype.hasOwnProperty.call(users.users, key)) {
-						const user: Specialuser = users.users[key];
-						if (user.serverurls.api.includes(out.api)) {
-							joinable.push(user);
-						}
-						console.log(user);
-					}
-				}
-			} else {
-				throw new Error("Someone needs to handle the case where the servers don't exist");
-			}
-		} else {
-			urls = joinable[0].serverurls;
-		}
+		const {joinable, urls} = await findJoinableAccounts(well);
 		await I18n.done;
 		if (!joinable.length) {
 			document.getElementById("AcceptInvite")!.textContent = I18n.htmlPages.noAccount();
@@ -95,7 +63,6 @@ if (window.location.pathname.startsWith("/invite"))
 			});
 
 		async function showAccounts() {
-			console.log("showing!");
 			const user = await new AccountSwitcher(
 				(user) => {
 					return !!(well && user.serverurls.wellknown.includes(well));

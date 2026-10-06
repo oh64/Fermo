@@ -12,10 +12,12 @@ const CLIENT_ID = "fermo";
 const AUTH_STORAGE_KEY = "sovrahiAuth";
 const TRANSLATION_CACHE_KEY = "sovrahiTranslationCache";
 const PKCE_VERIFIER_KEY = "sovrahiPkceVerifier";
+const AUTH_STATE_KEY = "sovrahiAuthState";
 const PENDING_TRANSLATE_KEY = "sovrahiPendingTranslateMessageId";
 const AUTH_REDIRECT_URI_KEY = "sovrahiAuthRedirectUri";
 const TRANSLATION_CONSENT_KEY = "sovrahiTranslationConsent";
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const TRANSLATION_CACHE_MAX = 1000;
 const MAX_UPSTREAM_RETRIES = 3;
 
 type StoredAuth = {
@@ -160,25 +162,45 @@ function clearAuth(): void {
 	localStorage.removeItem(AUTH_STORAGE_KEY);
 }
 
+let translationCache: Record<string, CachedTranslation> | null = null;
+let translationCacheSave: ReturnType<typeof setTimeout> | undefined;
+
 function readTranslationCache(): Record<string, CachedTranslation> {
+	if (translationCache) return translationCache;
+	let loaded: Record<string, CachedTranslation> = {};
 	try {
-		return JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY) || "{}") as Record<
-			string,
-			CachedTranslation
-		>;
+		const parsed = JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY) || "{}") as unknown;
+		if (parsed && typeof parsed === "object") {
+			loaded = parsed as Record<string, CachedTranslation>;
+		}
 	} catch {
-		return {};
+		loaded = {};
+	}
+	translationCache = loaded;
+	return loaded;
+}
+
+function persistTranslationCache(): void {
+	if (!translationCache) return;
+	try {
+		localStorage.setItem(TRANSLATION_CACHE_KEY, JSON.stringify(translationCache));
+	} catch (error) {
+		console.warn("Failed to persist translation cache", error);
 	}
 }
 
 function writeTranslationCache(cache: Record<string, CachedTranslation>): void {
-	localStorage.setItem(TRANSLATION_CACHE_KEY, JSON.stringify(cache));
+	translationCache = cache;
+	if (translationCacheSave) return;
+	translationCacheSave = setTimeout(() => {
+		translationCacheSave = undefined;
+		persistTranslationCache();
+	}, 500);
 }
 
 function cacheKey(messageId: string, targetLang: string): string {
 	return `${messageId}:${targetLang}`;
 }
-
 function parseJwtExpiry(token: string): number {
 	try {
 		const payload = token.split(".")[1];
@@ -414,6 +436,13 @@ export class SovrahiService {
 			cachedAt: Date.now(),
 			hidden,
 		};
+		const keys = Object.keys(cache);
+		if (keys.length > TRANSLATION_CACHE_MAX) {
+			keys.sort((a, b) => (cache[a]?.cachedAt || 0) - (cache[b]?.cachedAt || 0));
+			for (const old of keys.slice(0, keys.length - TRANSLATION_CACHE_MAX)) {
+				delete cache[old];
+			}
+		}
 		writeTranslationCache(cache);
 	}
 
@@ -450,6 +479,8 @@ export class SovrahiService {
 		const verifier = generateCodeVerifier();
 		sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
 		const challenge = await generateCodeChallenge(verifier);
+		const state = generateCodeVerifier();
+		sessionStorage.setItem(AUTH_STATE_KEY, state);
 		const params = new URLSearchParams({
 			client_id: CLIENT_ID,
 			response_type: "code",
@@ -457,6 +488,7 @@ export class SovrahiService {
 			scope: "openid profile email",
 			code_challenge: challenge,
 			code_challenge_method: "S256",
+			state,
 		});
 		window.location.href = `${AUTH_ENDPOINT}?${params.toString()}`;
 	}
@@ -566,6 +598,7 @@ export class SovrahiService {
 	static async handleAuthCallback(): Promise<string | undefined> {
 		const params = new URLSearchParams(window.location.search);
 		const code = params.get("code");
+		const returnedState = params.get("state");
 		let messageId =
 			sessionStorage.getItem(PENDING_TRANSLATE_KEY) ||
 			params.get("translateMessageId") ||
@@ -575,6 +608,15 @@ export class SovrahiService {
 		}
 
 		if (code) {
+			const expectedState = sessionStorage.getItem(AUTH_STATE_KEY);
+			sessionStorage.removeItem(AUTH_STATE_KEY);
+			if (!expectedState || returnedState !== expectedState) {
+				console.warn("Refusing OAuth callback: invalid or missing state");
+				sessionStorage.removeItem(PENDING_TRANSLATE_KEY);
+				sessionStorage.removeItem(AUTH_REDIRECT_URI_KEY);
+				cleanOAuthParamsFromUrl();
+				return undefined;
+			}
 			try {
 				await this.exchangeCodeForToken(code, getRedirectUri());
 			} catch (error) {

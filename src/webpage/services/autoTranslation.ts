@@ -24,7 +24,7 @@ async function waitForScrollSettle(channel: Channel): Promise<boolean> {
 	const deadline = Date.now() + 5000;
 	while (Date.now() < deadline) {
 		if (!AutoTranslationService.isEnabled()) return false;
-		if (channel.localuser.channelfocus !== channel) return false;
+		if (channel.localuser.focusChannel !== channel) return false;
 		if (!channel.infinite.scrolling) return true;
 		await wait(150);
 	}
@@ -141,7 +141,7 @@ export class AutoTranslationService {
 	}
 
 	static onMessageVisible(channel: Channel, _messageId: string): void {
-		if (!this.enabled || channel.localuser.channelfocus !== channel) return;
+		if (!this.enabled || channel.localuser.focusChannel !== channel) return;
 		this.scheduleChannel(channel);
 	}
 
@@ -160,7 +160,7 @@ export class AutoTranslationService {
 	}
 
 	private static async processChannel(channel: Channel): Promise<void> {
-		if (!this.enabled || channel.localuser.channelfocus !== channel) return;
+		if (!this.enabled || channel.localuser.focusChannel !== channel) return;
 		if (this.processing && this.activeChannelId === channel.id) return;
 
 		const settled = await waitForScrollSettle(channel);
@@ -173,7 +173,7 @@ export class AutoTranslationService {
 		this.activeChannelId = channel.id;
 
 		try {
-			while (this.enabled && channel.localuser.channelfocus === channel) {
+			while (this.enabled && channel.localuser.focusChannel === channel) {
 				if (channel.infinite.scrolling) {
 					await waitForScrollSettle(channel);
 					if (!this.enabled) break;

@@ -6,7 +6,7 @@ import {highMemberJSON, memberjson, presencejson} from "./jsontypes.js";
 import {I18n} from "./i18n.js";
 import {Dialog, Options, Settings} from "./settings.js";
 import {CDNParams} from "./utils/cdnParams.js";
-import {isUnsafeJsonKey} from "./utils/safety.js";
+import {isUnsafeJsonKey, isAssignableJsonKey} from "./utils/safety.js";
 
 class Member extends SnowFlake {
 	static already = {};
@@ -344,7 +344,7 @@ class Member extends SnowFlake {
 	update(memberjson: memberjson) {
 		const changeNick = this.nick !== memberjson.nick;
 		for (const key of Object.keys(memberjson)) {
-			if (isUnsafeJsonKey(key)) {
+			if (isUnsafeJsonKey(key) || !isAssignableJsonKey(this, key)) {
 				continue;
 			}
 			if (key === "guild" || key === "owner" || key === "user") {

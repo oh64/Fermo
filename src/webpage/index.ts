@@ -152,8 +152,8 @@ if (window.location.pathname.startsWith("/channels")) {
 				}
 				console.warn("huh");
 				await thisUser.init();
-				if (pendingTranslateMessageId && thisUser.channelfocus) {
-					const message = await thisUser.channelfocus.getmessage(pendingTranslateMessageId);
+				if (pendingTranslateMessageId && thisUser.focusChannel) {
+					const message = await thisUser.focusChannel.getmessage(pendingTranslateMessageId);
 					if (message) {
 						await message.performTranslate();
 					}
@@ -179,13 +179,13 @@ if (window.location.pathname.startsWith("/channels")) {
 	menu.addButton(
 		I18n.channel.createChannel(),
 		() => {
-			if (thisUser.lookingguild) {
-				thisUser.lookingguild.createchannels();
+			if (thisUser.focusGuild) {
+				thisUser.focusGuild.createchannels();
 			}
 		},
 		{
 			visible: function () {
-				return thisUser.lookingguild?.member.hasPermission("MANAGE_CHANNELS") || false;
+				return thisUser.focusGuild?.member.hasPermission("MANAGE_CHANNELS") || false;
 			},
 		},
 	);
@@ -193,13 +193,13 @@ if (window.location.pathname.startsWith("/channels")) {
 	menu.addButton(
 		I18n.channel.createCatagory(),
 		() => {
-			if (thisUser.lookingguild) {
-				thisUser.lookingguild.createcategory();
+			if (thisUser.focusGuild) {
+				thisUser.focusGuild.createcategory();
 			}
 		},
 		{
 			visible: function () {
-				return thisUser.lookingguild?.member.hasPermission("MANAGE_CHANNELS") || false;
+				return thisUser.focusGuild?.member.hasPermission("MANAGE_CHANNELS") || false;
 			},
 		},
 	);
@@ -218,12 +218,12 @@ if (window.location.pathname.startsWith("/channels")) {
 		});
 		channelw.addEventListener("keydown", (event) => {
 			if (event.key === "PageUp" || event.key === "PageDown" || event.key === "Escape") {
-				const div = thisUser.channelfocus?.infinite.div;
+				const div = thisUser.focusChannel?.infinite.div;
 				if (!div) return;
 				event.preventDefault();
 				if (event.key === "Escape") {
-					thisUser.channelfocus?.readbottom();
-					thisUser.channelfocus?.goToBottom();
+					thisUser.focusChannel?.readbottom();
+					thisUser.focusChannel?.goToBottom();
 					typebox.focus();
 				} else {
 					const page = div.clientHeight - 50;
@@ -251,13 +251,13 @@ if (window.location.pathname.startsWith("/channels")) {
 		}
 		markdown.onUpdate("", false);
 
-		replyingTo = thisUser.channelfocus ? thisUser.channelfocus.replyingto : null;
+		replyingTo = thisUser.focusChannel ? thisUser.focusChannel.replyingto : null;
 		if (replyingTo?.div) {
 			replyingTo.div.classList.remove("replying");
 		}
-		if (thisUser.channelfocus) {
-			thisUser.channelfocus.replyingto = null;
-			thisUser.channelfocus.makereplybox();
+		if (thisUser.focusChannel) {
+			thisUser.focusChannel.replyingto = null;
+			thisUser.focusChannel.makereplybox();
 		}
 		const attachments = images.filter((_) => document.contains(imagesHtml.get(_) || null));
 		while (images.length) {
@@ -309,7 +309,7 @@ if (window.location.pathname.startsWith("/channels")) {
 	const mobileSend = document.getElementById("mobileSend");
 	if (mobileSend) {
 		mobileSend.onclick = () => {
-			const channel = thisUser.channelfocus;
+			const channel = thisUser.focusChannel;
 			if (!channel) return;
 			const content = MarkDown.gatherBoxText(typebox);
 			sendMessage(channel, content);
@@ -318,20 +318,20 @@ if (window.location.pathname.startsWith("/channels")) {
 	async function handleEnter(event: KeyboardEvent): Promise<void> {
 		if (event.isComposing) return;
 		if (event.key === "Escape") {
-			if (images.length || thisUser.channelfocus?.replyingto) {
+			if (images.length || thisUser.focusChannel?.replyingto) {
 				while (images.length) {
 					const elm = imagesHtml.get(images.pop() as Blob) as HTMLElement;
 					if (pasteImageElement.contains(elm)) pasteImageElement.removeChild(elm);
 				}
-				if (thisUser.channelfocus) {
-					thisUser.channelfocus?.replyingto?.div?.classList.remove("replying");
-					thisUser.channelfocus.replyingto = null;
-					thisUser.channelfocus.makereplybox();
+				if (thisUser.focusChannel) {
+					thisUser.focusChannel?.replyingto?.div?.classList.remove("replying");
+					thisUser.focusChannel.replyingto = null;
+					thisUser.focusChannel.makereplybox();
 				}
 			}
-			if (thisUser.channelfocus) {
-				thisUser.channelfocus.readbottom();
-				thisUser.channelfocus.goToBottom();
+			if (thisUser.focusChannel) {
+				thisUser.focusChannel.readbottom();
+				thisUser.focusChannel.goToBottom();
 			}
 			typebox.focus();
 			return;
@@ -340,7 +340,7 @@ if (window.location.pathname.startsWith("/channels")) {
 			return;
 		}
 
-		const channel = thisUser.channelfocus;
+		const channel = thisUser.focusChannel;
 		if (!channel) return;
 		const content = MarkDown.gatherBoxText(typebox);
 		if (content === "" && event.key === "ArrowUp" && !event.altKey) {
@@ -363,7 +363,7 @@ if (window.location.pathname.startsWith("/channels")) {
 	typebox.markdown = markdown;
 	typebox.addEventListener("keyup", handleEnter);
 	const syncCurrentDraft = () => {
-		const channel = thisUser.channelfocus;
+		const channel = thisUser.focusChannel;
 		if (!channel || channel.curCommand) return;
 		channel.setDraft(MarkDown.gatherBoxText(typebox));
 	};
@@ -376,7 +376,7 @@ if (window.location.pathname.startsWith("/channels")) {
 			event.stopImmediatePropagation();
 		}
 		if (event.key === "PageUp" || event.key === "PageDown") {
-			const div = thisUser.channelfocus?.infinite.div;
+			const div = thisUser.focusChannel?.infinite.div;
 			if (div) {
 				event.preventDefault();
 				const page = div.clientHeight - 50;
@@ -408,7 +408,7 @@ if (window.location.pathname.startsWith("/channels")) {
 
 	document.addEventListener("keydown", (event) => {
 		if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
-		if (!thisUser?.channelfocus) return;
+		if (!thisUser?.focusChannel) return;
 
 		event.preventDefault();
 
@@ -416,7 +416,7 @@ if (window.location.pathname.startsWith("/channels")) {
 		const shift = event.shiftKey;
 		const step = down ? 1 : -1;
 
-		const currentChannel = thisUser.channelfocus;
+		const currentChannel = thisUser.focusChannel;
 		const currentGuild = currentChannel.guild;
 
 		const channels = getNavigableChannels(currentGuild);
@@ -518,7 +518,7 @@ if (window.location.pathname.startsWith("/channels")) {
 	let imagesHtml = new WeakMap<Blob, HTMLElement>();
 
 	document.addEventListener("paste", async (e: ClipboardEvent) => {
-		if (!thisUser.channelfocus) return;
+		if (!thisUser.focusChannel) return;
 		if (!e.clipboardData) return;
 
 		for (const file of Array.from(e.clipboardData.files)) {
@@ -770,7 +770,7 @@ if (window.location.pathname.startsWith("/channels")) {
 		const data = e.dataTransfer;
 		const bg = document.getElementById("gimmefile") as HTMLDivElement;
 		bg.hidden = true;
-		if (!thisUser.channelfocus) {
+		if (!thisUser.focusChannel) {
 			e.preventDefault();
 			return;
 		}
@@ -809,7 +809,7 @@ if (window.location.pathname.startsWith("/channels")) {
 			thisUser.makePoll();
 		},
 		{
-			visible: () => !!thisUser.channelfocus?.hasPermission("SEND_POLLS"),
+			visible: () => !!thisUser.focusChannel?.hasPermission("SEND_POLLS"),
 		},
 	);
 	umenu.addButton(I18n.upload(), () => {
@@ -818,7 +818,7 @@ if (window.location.pathname.startsWith("/channels")) {
 		input.click();
 		input.multiple = true;
 		console.log("clicked");
-		if (!thisUser.channelfocus) return;
+		if (!thisUser.focusChannel) return;
 		input.onchange = () => {
 			if (input.files) {
 				for (const file of Array.from(input.files)) {
@@ -861,12 +861,12 @@ if (window.location.pathname.startsWith("/channels")) {
 	translateTB.onclick = (e) => {
 		e.preventDefault();
 		e.stopImmediatePropagation();
-		void TranslationService.translateTypingBox(thisUser.channelfocus);
+		void TranslationService.translateTypingBox(thisUser.focusChannel);
 	};
 
 	const autoTranslateBtn = document.getElementById("autoTranslateBtn") as HTMLElement;
 	autoTranslateBtn.onmousedown = (e) => e.stopImmediatePropagation();
-	AutoTranslationService.bindButton(autoTranslateBtn, () => thisUser.channelfocus);
+	AutoTranslationService.bindButton(autoTranslateBtn, () => thisUser.focusChannel);
 	autoTranslateBtn.onclick = (e) => {
 		e.preventDefault();
 		e.stopImmediatePropagation();
