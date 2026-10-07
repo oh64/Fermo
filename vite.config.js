@@ -119,6 +119,17 @@ function generateBuildFiles() {
 	}
 }
 
+const rewriteAppPaths = (req) => {
+	const path = req.url || "";
+	if (path.startsWith("/channels")) {
+		req.url = "/app.html";
+	} else if (path.startsWith("/invite/")) {
+		req.url = "/invite.html";
+	} else if (path.startsWith("/template/")) {
+		req.url = "/template.html";
+	}
+};
+
 const buildPlugin = () => ({
 	name: "build-files-plugin",
 	buildStart() {
@@ -126,17 +137,15 @@ const buildPlugin = () => ({
 	},
 	configureServer(server) {
 		generateLangs();
-		server.middlewares.use(async (req, res, next) => {
-			const path = req.url || "";
-
-			if (path.startsWith("/channels")) {
-				req.url = "/app.html";
-			} else if (path.startsWith("/invite/")) {
-				req.url = "/invite.html";
-			} else if (path.startsWith("/template/")) {
-				req.url = "/template.html";
-			}
-
+		server.middlewares.use((req, _res, next) => {
+			rewriteAppPaths(req);
+			next();
+		});
+	},
+	configurePreviewServer(server) {
+		generateLangs();
+		server.middlewares.use((req, _res, next) => {
+			rewriteAppPaths(req);
 			next();
 		});
 	},
@@ -181,6 +190,12 @@ export default defineConfig({
 		alias: {
 			"@": resolve(__dirname, "src/webpage"),
 		},
+	},
+
+	preview: {
+		host: "0.0.0.0",
+		port: 8080,
+		strictPort: true,
 	},
 
 	server: {
