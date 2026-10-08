@@ -344,7 +344,7 @@ class Member extends SnowFlake {
 	update(memberjson: memberjson) {
 		const changeNick = this.nick !== memberjson.nick;
 		for (const key of Object.keys(memberjson)) {
-			if (isUnsafeJsonKey(key) || !isAssignableJsonKey(this, key)) {
+			if (isUnsafeJsonKey(key)) {
 				continue;
 			}
 			if (key === "guild" || key === "owner" || key === "user") {
@@ -370,6 +370,9 @@ class Member extends SnowFlake {
 			}
 			if (key === "presence") {
 				this.getPresence(memberjson.presence);
+				continue;
+			}
+			if (!isAssignableJsonKey(this, key)) {
 				continue;
 			}
 			(this as any)[key] = (memberjson as any)[key];
