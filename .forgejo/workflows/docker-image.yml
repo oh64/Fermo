@@ -5,72 +5,63 @@ on:
     branches: ["main"]
     tags: ["v*"]
 
-env:
-  IMAGE: oh64chan/fermo
-
 concurrency:
-  group: docker-${{ forgejo.ref }}
+  group: ci-${{ forgejo.ref }}
   cancel-in-progress: false
 
 jobs:
   check:
     name: Check
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "20"
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Run npm check
-        run: npm run check
+      - run: npm ci
+      - run: npm run check
 
   build:
+    name: Build and push
     needs: check
     runs-on: ubuntu-latest
-
+    container:
+      image: ghcr.io/osscontainertools/kaniko:debug
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Build Docker image
-        run: |
-          set -euo pipefail
-          SHA="$(git rev-parse --short=12 HEAD)"
-          echo "Building $IMAGE:$SHA"
-          docker build --tag "$IMAGE:$SHA" .
-
-      - name: Push Docker image
+      - name: Build and push
+        shell: sh
         env:
           REF_TYPE: ${{ forgejo.ref_type }}
           REF_NAME: ${{ forgejo.ref_name }}
+          SERVER: ${{ forgejo.server_url }}
+          REPO: ${{ forgejo.repository }}
+          SHA: ${{ forgejo.sha }}
+          GIT_USERNAME: ${{ forgejo.actor }}
+          GIT_PASSWORD: ${{ forgejo.token }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          set -euo pipefail
-          SHA="$(git rev-parse --short=12 HEAD)"
+          set -eu
+          IMAGE="docker.io/oh64chan/fermo"
 
-          trap 'docker logout >/dev/null 2>&1 || true' EXIT
-          echo "$DOCKERHUB_TOKEN" | docker login \
-            --username "$DOCKERHUB_USERNAME" \
-            --password-stdin
+          case "$SERVER" in
+            http://*) export GIT_PULL_METHOD=http ;;
+          esac
 
-          docker push "$IMAGE:$SHA"
+          if [ "$REF_TYPE" = "tag" ]; then KIND=tags; else KIND=heads; fi
 
+          AUTH="$(printf '%s:%s' "$DOCKERHUB_USERNAME" "$DOCKERHUB_TOKEN" | base64 | tr -d '\n')"
+          mkdir -p /kaniko/.docker
+          printf '{"auths":{"https://index.docker.io/v1/":{"auth":"%s"}}}' "$AUTH" > /kaniko/.docker/config.json
+
+          DEST="--destination $IMAGE:$(echo "$SHA" | cut -c1-12)"
           if [ "$REF_TYPE" = "tag" ]; then
-            VERSION="${REF_NAME#v}"
-            docker tag "$IMAGE:$SHA" "$IMAGE:$REF_NAME"
-            docker tag "$IMAGE:$SHA" "$IMAGE:$VERSION"
-            docker push "$IMAGE:$REF_NAME"
-            docker push "$IMAGE:$VERSION"
+            DEST="$DEST --destination $IMAGE:$REF_NAME --destination $IMAGE:${REF_NAME#v}"
           else
-            docker tag "$IMAGE:$SHA" "$IMAGE:latest"
-            docker push "$IMAGE:latest"
+            DEST="$DEST --destination $IMAGE:latest"
           fi
+
+          /kaniko/executor \
+            --context "git://${SERVER#*://}/${REPO}.git#refs/${KIND}/${REF_NAME}#${SHA}" \
+            --dockerfile Dockerfile \
+            $DEST
