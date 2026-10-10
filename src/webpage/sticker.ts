@@ -1,6 +1,7 @@
 import {Contextmenu} from "./contextmenu.js";
 import {Guild} from "./guild.js";
 import {Hover} from "./hover.js";
+import {HoverZoom} from "./hoverZoom.js";
 import {I18n} from "./i18n.js";
 import {stickerJson} from "./jsontypes.js";
 import {Localuser} from "./localuser.js";
@@ -41,6 +42,7 @@ class Sticker extends SnowFlake {
 		const hover = new Hover(this.name);
 		hover.addEvent(img);
 		img.alt = this.description;
+		HoverZoom.add(img, 2, this.name);
 		return img;
 	}
 	static searchStickers(search: string, localuser: Localuser, results = 50): [Sticker, number][] {

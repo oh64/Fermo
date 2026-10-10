@@ -161,9 +161,9 @@
         "addBot": "Kulübe ekle",
         "alreadyHave": "Zaten bir hesabınız var mı?",
         "box1Items": "Doğrudan Mesajlaşma|Tepkiler desteği|Davetler|Hesap değiştirme|Kullanıcı ayarları|Geliştirici portalı|Bot davetleri|Çeviri desteği",
-        "box1title": "Jank Client, birçok özellikle mümkün olduğunca iyi olmaya çalışan bir Spacebar uyumlu istemcidir, bunlar arasında:",
+        "box1title": "Fermo, birçok özellikle mümkün olduğunca iyi olmaya çalışan bir Spacebar uyumlu istemcidir, bunlar arasında:",
         "box3description": "Her zaman yardımı takdir ederiz, ister hata raporları, ister kod şeklinde olsun, hatta sadece bazı yazım hatalarını işaret etseniz bile.",
-        "box3title": "Jank Client'a Katkıda Bulunun",
+        "box3title": "Fermo'a Katkıda Bulunun",
         "compatableInstances": "Spacebar Uyumlu Örnekler:",
         "createAccount": "Hesap oluştur",
         "dobField": "Doğum tarihi:",
@@ -171,7 +171,7 @@
         "idpermissions": "Bu bot şunlara izin verecek:",
         "instanceField": "Örnek:",
         "loaddesc": "Bu uzun sürmemeli",
-        "loadingText": "Jank Client yükleniyor",
+        "loadingText": "Fermo yükleniyor",
         "loginButton": "Giriş Yap",
         "noAccount": "Hesabınız yok mu?",
         "openClient": "İstemciyi Aç",
@@ -182,7 +182,7 @@
         "transDesc": "Fermo'yi kendi dilinize çevirmeye yardım edebilirsiniz!",
         "transTitle": "Fermo'yi Çevir",
         "userField": "Kullanıcı adı:",
-        "welcomeJank": "Jank Client'a Hoş Geldiniz"
+        "welcomeJank": "Fermo'a Hoş Geldiniz"
     },
     "instanceStats": {
         "members": "Üyeler: $1",

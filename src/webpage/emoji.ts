@@ -1,6 +1,7 @@
 import {Contextmenu} from "./contextmenu.js";
 import {Guild} from "./guild.js";
 import {Hover} from "./hover.js";
+import {HoverZoom} from "./hoverZoom.js";
 import {I18n} from "./i18n.js";
 import {emojijson, emojiSource} from "./jsontypes.js";
 import {Localuser} from "./localuser.js";
@@ -103,6 +104,7 @@ class Emoji {
 
 			const hover = new Hover(this.humanName);
 			hover.addEvent(emojiElem);
+			HoverZoom.add(emojiElem, 5, this.humanName);
 			if (click)
 				emojiElem.onclick = async (e) => {
 					e.preventDefault();
@@ -207,6 +209,7 @@ class Emoji {
 
 			const hover = new Hover(this.humanName);
 			hover.addEvent(emojiElem);
+			HoverZoom.add(emojiElem, 5, this.humanName);
 
 			return emojiElem;
 		} else {

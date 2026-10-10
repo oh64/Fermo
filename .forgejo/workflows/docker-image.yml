@@ -3,19 +3,54 @@ name: Docker Image CI
 on:
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["main"]
+    tags: ["v*"]
+
+env:
+  IMAGE: oh64chan/fermo
+
+concurrency:
+  group: docker-${{ forgejo.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
-      - name: Build the Docker image
-        run: docker build . --file Dockerfile --tag my-image-name:$(date +%s)
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse --short=12 HEAD)"
+          echo "Building $IMAGE:$SHA"
+          docker build --tag "$IMAGE:$SHA" .
+
+      - name: Push Docker image
         env:
-          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
-          VITE_SENTRY_TUNNEL: ${{ vars.VITE_SENTRY_TUNNEL }}
-          VITE_SENTRY_ENVIRONMENT: ${{ vars.VITE_SENTRY_ENVIRONMENT }}
-          VITE_SENTRY_TRACES_SAMPLE_RATE: ${{ vars.VITE_SENTRY_TRACES_SAMPLE_RATE }}
+          REF_TYPE: ${{ forgejo.ref_type }}
+          REF_NAME: ${{ forgejo.ref_name }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse --short=12 HEAD)"
+
+          trap 'docker logout >/dev/null 2>&1 || true' EXIT
+          echo "$DOCKERHUB_TOKEN" | docker login \
+            --username "$DOCKERHUB_USERNAME" \
+            --password-stdin
+
+          docker push "$IMAGE:$SHA"
+
+          if [ "$REF_TYPE" = "tag" ]; then
+            VERSION="${REF_NAME#v}"
+            docker tag "$IMAGE:$SHA" "$IMAGE:$REF_NAME"
+            docker tag "$IMAGE:$SHA" "$IMAGE:$VERSION"
+            docker push "$IMAGE:$REF_NAME"
+            docker push "$IMAGE:$VERSION"
+          else
+            docker tag "$IMAGE:$SHA" "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          fi

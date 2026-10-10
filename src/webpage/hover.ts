@@ -21,6 +21,10 @@ class Hover {
 	static elm: HTMLElement = document.createElement("div");
 	static bound: HTMLElement = document.createElement("div");
 	static timeout: NodeJS.Timeout;
+	static remove() {
+		clearInterval(this.timeout);
+		this.elm.remove();
+	}
 	static watchForGone() {
 		clearInterval(this.timeout);
 		this.timeout = setInterval(() => {

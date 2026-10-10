@@ -1,19 +1,23 @@
-FROM node:18-bullseye AS builder
+FROM node:22-alpine
 
-WORKDIR /devel
-RUN apt-get update ; apt-get upgrade -y ; apt-get install -y build-essential
-COPY . .
+WORKDIR /app
 
-RUN npm i ; npm run build
+RUN adduser -D fermo && chown fermo:fermo /app
 
-FROM node:20-alpine
+COPY --chown=fermo:fermo package.json package-lock.json ./
+
+USER fermo
+
+RUN npm ci
+
+COPY --chown=fermo:fermo . .
+
+ARG FORCELOCALINSTANCE
+
+RUN npm run build
+
+RUN npm prune --omit=dev
 
 EXPOSE 8080
-WORKDIR /exec
-RUN apk add --update nodejs npm
-COPY --from=builder /devel/ .
-RUN adduser -D jankclient
 
-USER jankclient
-
-CMD ["npm", "start"]
+CMD ["npm", "run", "preview"]
