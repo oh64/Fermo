@@ -190,13 +190,19 @@ class VoiceFactory {
 	}
 	async streamCreate(create: streamCreate) {
 		const prom1 = this.steamTokens.get(create.d.stream_key);
-		if (!prom1) throw new Error("oops");
+		if (!prom1) {
+			console.warn("streamCreate: missing stream token", create.d.stream_key);
+			return;
+		}
 		const [token, endpoint] = await prom1;
 		if (create.d.stream_key.startsWith("guild")) {
 			const [_, _guild, chan, user] = create.d.stream_key.split(":");
 			const voice2 = this.voiceChannels.get(chan);
 
-			if (!voice2 || !voice2.session_id) throw new Error("oops");
+			if (!voice2 || !voice2.session_id) {
+				console.warn("streamCreate: missing voice channel or session", chan);
+				return;
+			}
 			if (voice2.voiceMap.has(user)) {
 				voice2.makeOp12();
 				return;
@@ -343,14 +349,17 @@ class Voice {
 	}
 	pc?: RTCPeerConnection;
 	ws?: WebSocket;
+	sendWS(data: string) {
+		if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+			this.ws.send(data);
+		}
+	}
 	timeout: number = 30000;
 	interval: NodeJS.Timeout = 0 as unknown as NodeJS.Timeout;
 	time: number = 0;
 	seq: number = 0;
 	sendAlive() {
-		if (this.ws) {
-			this.ws.send(JSON.stringify({op: 3, d: 10}));
-		}
+		this.sendWS(JSON.stringify({op: 3, d: 10}));
 	}
 	users = new Map<number, string>();
 	vidusers = new Map<number, string>();
@@ -796,7 +805,7 @@ a=rtcp-mux\r`;
 		try {
 			console.error("start 12");
 			if (!video_ssrc)
-				this.ws.send(
+				this.sendWS(
 					JSON.stringify({
 						op: 12,
 						d: {
@@ -819,7 +828,7 @@ a=rtcp-mux\r`;
 						},
 					}),
 				);
-			this.ws.send(
+			this.sendWS(
 				JSON.stringify({
 					op: 12,
 					d: {
@@ -913,7 +922,7 @@ a=rtcp-mux\r`;
 		const pair = this.ssrcMap.entries().next().value;
 		if (!pair) return;
 		this.onSpeakingChange(this.userid, +this.speaking);
-		this.ws.send(
+		this.sendWS(
 			JSON.stringify({
 				op: 5,
 				d: {
@@ -1299,7 +1308,7 @@ a=rtcp-mux\r`;
 		}
 		console.log(sendsdp);
 		if (this.ws) {
-			this.ws.send(
+			this.sendWS(
 				JSON.stringify({
 					d: {
 						codecs,

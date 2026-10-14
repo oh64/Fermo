@@ -185,7 +185,7 @@ if (window.location.pathname.startsWith("/channels")) {
 		},
 		{
 			visible: function () {
-				return thisUser.focusGuild?.member.hasPermission("MANAGE_CHANNELS") || false;
+				return thisUser.focusGuild?.member?.hasPermission("MANAGE_CHANNELS") || false;
 			},
 		},
 	);
@@ -199,7 +199,7 @@ if (window.location.pathname.startsWith("/channels")) {
 		},
 		{
 			visible: function () {
-				return thisUser.focusGuild?.member.hasPermission("MANAGE_CHANNELS") || false;
+				return thisUser.focusGuild?.member?.hasPermission("MANAGE_CHANNELS") || false;
 			},
 		},
 	);
@@ -560,16 +560,20 @@ if (window.location.pathname.startsWith("/channels")) {
 		const channelList = document.querySelector<HTMLDivElement>(".channelflex");
 		const maintoggle = document.getElementById("maintoggle") as HTMLInputElement | null;
 		const updateViewportHeight = () => {
-			document.documentElement.style.setProperty(
-				"--app-height",
-				`${Math.round(getViewportHeight())}px`,
-			);
+			const vh = getViewportHeight();
+			const maxH = document.documentElement.clientHeight || window.innerHeight;
+			const next = vh < maxH ? `${Math.round(vh)}px` : null;
+			const prev = document.documentElement.style.getPropertyValue("--app-height");
+			if (next === null) {
+				if (prev) document.documentElement.style.removeProperty("--app-height");
+			} else if (prev !== next) {
+				document.documentElement.style.setProperty("--app-height", next);
+			}
 		};
 		updateViewportHeight();
 		window.addEventListener("resize", updateViewportHeight, {passive: true});
 		window.addEventListener("orientationchange", updateViewportHeight, {passive: true});
 		window.visualViewport?.addEventListener("resize", updateViewportHeight, {passive: true});
-		window.visualViewport?.addEventListener("scroll", updateViewportHeight, {passive: true});
 		const updateMainClass = () => {
 			if (!pageEl || !maintoggle) return;
 			pageEl.classList.toggle("mobileMainOpen", maintoggle.checked);
@@ -583,10 +587,9 @@ if (window.location.pathname.startsWith("/channels")) {
 			maintoggle.onchange = updateMainClass;
 			updateMainClass();
 		}
-		let ignoreChannelWrapperClick = false;
+		let lastSwipeClose = 0;
 		channelWrapper.addEventListener("click", (event) => {
-			if (ignoreChannelWrapperClick) {
-				ignoreChannelWrapperClick = false;
+			if (Date.now() - lastSwipeClose < 500) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
 				return;
@@ -624,7 +627,6 @@ if (window.location.pathname.startsWith("/channels")) {
 			"touchstart",
 			(event) => {
 				if (event.touches.length !== 1) return;
-				ignoreChannelWrapperClick = false;
 				swipeGesture = "none";
 				swipeStartX = event.touches[0].pageX;
 				swipeStartY = event.touches[0].pageY;
@@ -656,7 +658,7 @@ if (window.location.pathname.startsWith("/channels")) {
 			clearMainDrag();
 			if (swipeDeltaX > 45) {
 				setMainOpen(false);
-				ignoreChannelWrapperClick = true;
+				lastSwipeClose = Date.now();
 			}
 		});
 		mainArea.addEventListener("touchcancel", () => {

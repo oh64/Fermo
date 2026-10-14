@@ -705,6 +705,7 @@ class Group extends Channel {
 	}
 	unreads() {
 		const sentdms = document.getElementById("sentdms") as HTMLDivElement; //Need to change sometime
+		if (!sentdms) return;
 		let current = this.all.deref();
 		if (!current || !document.body.contains(current)) current = undefined;
 		if (this.mentions) {

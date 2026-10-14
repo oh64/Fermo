@@ -184,8 +184,9 @@ export class Favorites {
 		const res: {settings: Partial<favandfreq>} = await (await sat).json();
 		//TODO remove this eventually
 		delete this.emojiReactionFrecency["undefined"];
-		delete this.store.current.emojiReactionFrecency["undefined"];
-		if (res.settings.emojiReactionFrecency)
+		if (this.store.current.emojiReactionFrecency)
+			delete this.store.current.emojiReactionFrecency["undefined"];
+		if (res.settings.emojiReactionFrecency?.emojis)
 			delete res.settings.emojiReactionFrecency.emojis["undefined"];
 		this.saveDifs(res.settings, save);
 	}

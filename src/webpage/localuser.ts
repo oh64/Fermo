@@ -290,6 +290,15 @@ class Localuser {
 	focusGuild: Guild | undefined;
 	guildhtml: Map<string, HTMLDivElement> = new Map();
 	ws: WebSocket | undefined;
+	private wsQueue: string[] = [];
+	sendWS(data: string) {
+		const ws = this.ws;
+		if (ws && ws.readyState === WebSocket.OPEN) {
+			ws.send(data);
+		} else if (ws && ws.readyState === WebSocket.CONNECTING) {
+			this.wsQueue.push(data);
+		}
+	}
 	connectionSucceed = 0;
 	errorBackoff = 0;
 	channelids: Map<string, Channel> = new Map();
@@ -533,9 +542,7 @@ class Localuser {
 		this.voiceFactory = new VoiceFactory(
 			{id: this.user.id},
 			(g) => {
-				if (this.ws) {
-					this.ws.send(JSON.stringify(g));
-				}
+				this.sendWS(JSON.stringify(g));
 			},
 			this.info.api.startsWith("https://"),
 		);
@@ -664,6 +671,7 @@ class Localuser {
 				(doComp ? "&compress=zlib-stream" : ""),
 		);
 		this.ws = ws;
+		this.wsQueue = [];
 		let ds: DecompressionStream;
 		let w: WritableStreamDefaultWriter;
 		let arr: Uint8Array;
@@ -716,6 +724,13 @@ class Localuser {
 							},
 						}),
 					);
+				}
+				const queue = this.wsQueue;
+				this.wsQueue = [];
+				for (const msg of queue) {
+					if (ws.readyState === WebSocket.OPEN) {
+						ws.send(msg);
+					}
 				}
 			});
 
@@ -1296,14 +1311,14 @@ class Localuser {
 			if (!this.ws) return;
 			console.log("heartbeat down");
 			this.heartbeat_interval = temp.d.heartbeat_interval;
-			this.ws.send(JSON.stringify({op: 1, d: this.lastSequence}));
+			this.sendWS(JSON.stringify({op: 1, d: this.lastSequence}));
 		} else if (temp.op === 11) {
 			setTimeout((_: any) => {
 				if (!this.ws) return;
 				const reasons = this.generateReasons();
 
 				if (this.connectionSucceed === 0) this.connectionSucceed = Date.now();
-				this.ws.send(
+				this.sendWS(
 					JSON.stringify({
 						op: 40,
 						d: {seq: this.lastSequence, qos: {ver: 27, active: !!reasons.length, reasons}},
@@ -1345,11 +1360,17 @@ class Localuser {
 		const devices = await this.getAudioDeviceList();
 		const d = devices.find((_) => _.deviceId === id);
 		if (!d) return;
-		const device = await navigator.mediaDevices.getUserMedia({
-			audio: {
-				deviceId: {exact: d.deviceId},
-			},
-		});
+		let device: MediaStream;
+		try {
+			device = await navigator.mediaDevices.getUserMedia({
+				audio: {
+					deviceId: {exact: d.deviceId},
+				},
+			});
+		} catch (e) {
+			console.warn("Failed to set default audio device", e);
+			return;
+		}
 		if (!device) return;
 		await this.voiceFactory?.currentVoice?.giveMicTrack(device);
 		this.perminfo.localuser.defaultAudio = id;
@@ -1361,23 +1382,36 @@ class Localuser {
 		if (!this.voiceFactory) return;
 		if (!this.ws) return;
 		const v = this.voiceFactory.joinVoice(channel.id, channel.guild.id, this.mute);
+		let stream: MediaStream | undefined;
 		if (this.perminfo.localuser.defaultAudio) {
 			const devices = await this.getAudioDeviceList();
 			const d = devices.find((_) => _.deviceId === this.perminfo.localuser.defaultAudio);
 			if (d) {
-				navigator.mediaDevices
-					.getUserMedia({
+				try {
+					stream = await navigator.mediaDevices.getUserMedia({
 						audio: {
 							deviceId: {exact: d.deviceId},
 						},
-					})
-					.then((_) => v.giveMicTrack(_));
-				return;
+					});
+				} catch (e) {
+					console.warn("Failed to open preferred mic, falling back", e);
+					this.perminfo.localuser.defaultAudio = undefined;
+					stream = undefined;
+				}
+				if (stream) {
+					v.giveMicTrack(stream);
+					return;
+				}
 			}
 		}
-		const d = await navigator.mediaDevices.getUserMedia({video: false, audio: true});
-		this.perminfo.localuser.defaultAudio = d.getAudioTracks()[0]?.id;
-		v.giveMicTrack(d);
+		try {
+			stream = await navigator.mediaDevices.getUserMedia({video: false, audio: true});
+		} catch (e) {
+			console.warn("Failed to get microphone", e);
+			return undefined;
+		}
+		this.perminfo.localuser.defaultAudio = stream.getAudioTracks()[0]?.id;
+		v.giveMicTrack(stream);
 		return undefined;
 	}
 	regenVoiceIcons = () => {};
@@ -1451,17 +1485,21 @@ class Localuser {
 			if (this.voiceFactory?.video) {
 				channel.voice?.stopVideo();
 			} else {
-				const cam = await navigator.mediaDevices.getUserMedia({
-					video: {
-						advanced: [
-							{
-								aspectRatio: 1.75,
-							},
-						],
-					},
-				});
-				if (!cam) return;
-				channel.voice?.startVideo(cam);
+				try {
+					const cam = await navigator.mediaDevices.getUserMedia({
+						video: {
+							advanced: [
+								{
+									aspectRatio: 1.75,
+								},
+							],
+						},
+					});
+					if (!cam) return;
+					channel.voice?.startVideo(cam);
+				} catch (e) {
+					console.warn("Failed to get camera", e);
+				}
 			}
 			updateVideoIconIcon();
 		};
@@ -1816,7 +1854,7 @@ class Localuser {
 				return;
 			}
 			if (!this.focusChannel.visible) return;
-			this.ws.send(
+			this.sendWS(
 				JSON.stringify({
 					d: {
 						channels: {[this.focusChannel.id]: [[0, 99]]},
@@ -3023,8 +3061,11 @@ class Localuser {
 		for (const guild of this.guilds) {
 			sum += guild.mentions;
 		}
-		for (const channel of (this.guildids.get("@me") as Direct).channels) {
-			sum += channel.mentions;
+		const dm = this.guildids.get("@me") as Direct | undefined;
+		if (dm) {
+			for (const channel of dm.channels) {
+				sum += channel.mentions;
+			}
 		}
 		return sum;
 	}
@@ -6075,7 +6116,7 @@ class Localuser {
 					this.noncemap.set(nonce, res);
 					this.noncebuild.set(nonce, [[], [], []]);
 					if (!this.ws) return;
-					this.ws.send(
+					this.sendWS(
 						JSON.stringify({
 							op: 8,
 							d: {

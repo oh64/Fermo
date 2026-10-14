@@ -416,7 +416,8 @@ class Member extends SnowFlake {
 		} else if (memberjson.user) {
 			user = new User(memberjson.user, owner.localuser);
 		} else {
-			throw new Error("missing user object of this member");
+			console.warn("[Member.new] missing user object of this member", memberjson);
+			return undefined;
 		}
 		if (user.members.has(owner)) {
 			let memb = user.members.get(owner);

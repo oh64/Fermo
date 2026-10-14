@@ -503,7 +503,7 @@ class Guild extends SnowFlake {
 		if (this.id !== "@me") {
 			return new Promise<Member[]>((res) => {
 				const nonce = Math.floor(Math.random() * 10 ** 8) + "";
-				this.localuser.ws!.send(
+				this.localuser.sendWS(
 					JSON.stringify({
 						op: 8,
 						d: {
@@ -2276,10 +2276,10 @@ class Guild extends SnowFlake {
 			await fetch(this.info.api + `/guilds/${this.id}/application-command-index`, {
 				headers: this.headers,
 			})
-		).json()) as {application_commands: commandJson[]; applications: applicationJson[]};
+		).json()) as {application_commands?: commandJson[]; applications?: applicationJson[]};
 		return {
-			apps: json.applications,
-			commands: json.application_commands.map((_) => new Command(_, this.localuser)),
+			apps: json.applications ?? [],
+			commands: (json.application_commands ?? []).map((_) => new Command(_, this.localuser)),
 		};
 	}
 }

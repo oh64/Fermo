@@ -1473,7 +1473,7 @@ class Options implements OptionsElement<void> {
 				(this.owner as Form).owner.genTop();
 			}
 		} else {
-			throw new Error("Tried to make a sub menu when the options weren't rendered");
+			console.warn("Tried to make a sub menu when the options weren't rendered");
 		}
 	}
 	addSubOptions(name: string, {ltr = false, noSubmit = false} = {}) {
@@ -2025,7 +2025,7 @@ async function handle2fa(json: any, api: string): Promise<false | any> {
 	}
 }
 async function handleCaptcha(json: any, build: any, cap: Captcha | undefined) {
-	if (json.captcha_sitekey) {
+	if (json?.captcha_sitekey) {
 		let token: string;
 		if (cap) {
 			token = await cap.makeCaptcha(json);

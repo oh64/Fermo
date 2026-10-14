@@ -1903,17 +1903,21 @@ class Channel extends SnowFlake {
 			if (this.localuser.voiceFactory?.video) {
 				this.voice.stopVideo();
 			} else {
-				const cam = await navigator.mediaDevices.getUserMedia({
-					video: {
-						advanced: [
-							{
-								aspectRatio: 1.75,
-							},
-						],
-					},
-				});
-				if (!cam) return;
-				this.voice.startVideo(cam);
+				try {
+					const cam = await navigator.mediaDevices.getUserMedia({
+						video: {
+							advanced: [
+								{
+									aspectRatio: 1.75,
+								},
+							],
+						},
+					});
+					if (!cam) return;
+					this.voice.startVideo(cam);
+				} catch (e) {
+					console.warn("Failed to get camera", e);
+				}
 			}
 			updateVideoIcon();
 		};
