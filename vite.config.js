@@ -120,12 +120,13 @@ function generateBuildFiles() {
 }
 
 const rewriteAppPaths = (req) => {
-	const path = req.url || "";
-	if (path.startsWith("/channels")) {
+	const path = (req.url || "").split("?")[0];
+	const matches = (prefix) => path === prefix || path.startsWith(prefix + "/");
+	if (matches("/channels")) {
 		req.url = "/app.html";
-	} else if (path.startsWith("/invite/")) {
+	} else if (matches("/invite")) {
 		req.url = "/invite.html";
-	} else if (path.startsWith("/template/")) {
+	} else if (matches("/template")) {
 		req.url = "/template.html";
 	}
 };

@@ -1,23 +1,33 @@
-FROM node:22-alpine
+
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
-RUN adduser -D fermo && chown fermo:fermo /app
-
-COPY --chown=fermo:fermo package.json package-lock.json ./
-
-USER fermo
-
+COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY --chown=fermo:fermo . .
+COPY . .
 
 ARG FORCELOCALINSTANCE
 
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
-RUN npm prune --omit=dev
+
+FROM node:22-alpine
+
+RUN apk upgrade --no-cache \
+	&& adduser -D fermo
+
+WORKDIR /app
+
+COPY --from=build --chown=fermo:fermo /app /app
+
+RUN rm -rf /usr/local/lib/node_modules/npm \
+	/usr/local/bin/npm \
+	/usr/local/bin/npx
+
+USER fermo
 
 EXPOSE 8080
 
-CMD ["npm", "run", "preview"]
+CMD ["node", "server.js"]

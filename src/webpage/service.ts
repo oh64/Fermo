@@ -415,3 +415,47 @@ self.addEventListener("message", (message) => {
 		}
 	}
 });
+
+interface PushPayload {
+	title?: string;
+	body?: string;
+	icon?: string;
+	badge?: string;
+	tag?: string;
+	url?: string;
+}
+
+const sw = self as unknown as ServiceWorkerGlobalScope;
+
+sw.addEventListener("push", (event: PushEvent) => {
+	let payload: PushPayload = {};
+	try {
+		if (event.data) payload = event.data.json() as PushPayload;
+	} catch {
+		payload = {body: event.data?.text()};
+	}
+	event.waitUntil(
+		sw.registration.showNotification(payload.title || "Fermo", {
+			body: payload.body,
+			icon: payload.icon || "/logo.webp",
+			badge: payload.badge || "/favicon.ico",
+			tag: payload.tag,
+			data: {url: payload.url || "/app"},
+		}),
+	);
+});
+
+sw.addEventListener("notificationclick", (event: NotificationEvent) => {
+	event.notification.close();
+	const data = event.notification.data as {url?: string} | undefined;
+	const target = new URL(data?.url || "/app", self.location.origin).href;
+	event.waitUntil(
+		sw.clients.matchAll({type: "window", includeUncontrolled: true}).then((clients) => {
+			const existing = clients.find((client) => client.url.startsWith(self.location.origin));
+			if (existing) {
+				return existing.navigate(target).then((client) => client?.focus());
+			}
+			return sw.clients.openWindow(target);
+		}),
+	);
+});

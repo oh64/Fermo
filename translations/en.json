@@ -1,4 +1,8 @@
 {
+	"codeBlock": {
+		"copy": "Copy",
+		"copied": "Copied!"
+	},
 	"2faCode": "2FA code:",
 	"404": {
 		"404": "error:404 - Page Not Found",

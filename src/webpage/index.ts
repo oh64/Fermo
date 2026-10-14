@@ -1,6 +1,6 @@
 import {Localuser} from "./localuser.js";
 import {Contextmenu} from "./contextmenu.js";
-import {getViewportHeight, mobile, Specialuser} from "./utils/utils.js";
+import {getViewportHeight, isMobileLayout, mobile, Specialuser} from "./utils/utils.js";
 import {setTheme} from "./utils/utils.js";
 import {MarkDown} from "./markdown.js";
 import {Message} from "./message.js";
@@ -352,7 +352,7 @@ if (window.location.pathname.startsWith("/channels")) {
 			channel.typingstart();
 		}
 
-		if (event.key === "Enter" && !event.shiftKey && window.innerWidth > 600) {
+		if (event.key === "Enter" && !event.shiftKey && !isMobileLayout()) {
 			event.preventDefault();
 			await sendMessage(channel, content);
 		}
@@ -371,7 +371,7 @@ if (window.location.pathname.startsWith("/channels")) {
 	typebox.addEventListener("keydown", (event) => {
 		if (event.isComposing) return;
 		thisUser.keydown(event);
-		if (event.key === "Enter" && !event.shiftKey && window.innerWidth > 600) {
+		if (event.key === "Enter" && !event.shiftKey && !isMobileLayout()) {
 			event.preventDefault();
 			event.stopImmediatePropagation();
 		}
@@ -611,10 +611,20 @@ if (window.location.pathname.startsWith("/channels")) {
 		let swipeStartX = 0;
 		let swipeStartY = 0;
 		let swipeDeltaX = 0;
+		const setMainDrag = (px: number) => {
+			mainArea.style.transition = "none";
+			mainArea.style.left = `${px}px`;
+		};
+		const clearMainDrag = () => {
+			mainArea.style.transition = "";
+			mainArea.style.left = "";
+		};
+		const closedMainLeft = () => (mainArea.offsetWidth || window.innerWidth) * 0.78;
 		mainArea.addEventListener(
 			"touchstart",
 			(event) => {
 				if (event.touches.length !== 1) return;
+				ignoreChannelWrapperClick = false;
 				swipeGesture = "none";
 				swipeStartX = event.touches[0].pageX;
 				swipeStartY = event.touches[0].pageY;
@@ -635,16 +645,23 @@ if (window.location.pathname.startsWith("/channels")) {
 				}
 				if (swipeGesture === "horizontal") {
 					swipeDeltaX = dx;
+					setMainDrag(Math.max(0, dx));
 					event.preventDefault();
 				}
 			},
 			{passive: false},
 		);
 		mainArea.addEventListener("touchend", () => {
-			if (swipeGesture === "horizontal" && swipeDeltaX > 45) {
+			if (swipeGesture !== "horizontal") return;
+			clearMainDrag();
+			if (swipeDeltaX > 45) {
 				setMainOpen(false);
 				ignoreChannelWrapperClick = true;
 			}
+		});
+		mainArea.addEventListener("touchcancel", () => {
+			if (swipeGesture !== "horizontal") return;
+			clearMainDrag();
 		});
 		if (channelList) {
 			let listGesture: "none" | "horizontal" | "vertical" = "none";
@@ -675,15 +692,23 @@ if (window.location.pathname.startsWith("/channels")) {
 					}
 					if (listGesture === "horizontal") {
 						listDeltaX = dx;
+						const closed = closedMainLeft();
+						setMainDrag(Math.max(0, Math.min(closed + dx, closed)));
 						event.preventDefault();
 					}
 				},
 				{passive: false},
 			);
 			channelList.addEventListener("touchend", () => {
-				if (listGesture === "horizontal" && listDeltaX < -45) {
+				if (listGesture !== "horizontal") return;
+				clearMainDrag();
+				if (listDeltaX < -45) {
 					setMainOpen(true);
 				}
+			});
+			channelList.addEventListener("touchcancel", () => {
+				if (listGesture !== "horizontal") return;
+				clearMainDrag();
 			});
 		}
 		memberListToggle.checked = false;

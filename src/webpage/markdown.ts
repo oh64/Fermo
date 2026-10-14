@@ -120,6 +120,9 @@ class MarkDown {
 		) {
 			applyGaeRainbow(html);
 		}
+		if (!keep && !stdsize && html.querySelector("pre")) {
+			void import("./codeHighlight.js").then((mod) => mod.enhanceCodeBlocks(html));
+		}
 		return html;
 	}
 	static _emojiMap: Map<string, {name: string; emoji: string}> | null = null;
@@ -373,6 +376,7 @@ class MarkDown {
 				let find = 0;
 				let j = i + count;
 				let init = true;
+				let info = "";
 				for (; txt[j] !== undefined && (txt[j] !== "\n" || count === 3) && find !== count; j++) {
 					if (txt[j] === "`") {
 						find++;
@@ -384,6 +388,8 @@ class MarkDown {
 						if (init && count === 3) {
 							if (txt[j] === " " || txt[j] === "\n") {
 								init = false;
+							} else {
+								info += txt[j];
 							}
 							if (keep) {
 								build += txt[j];
@@ -408,6 +414,9 @@ class MarkDown {
 						span.appendChild(samp);
 					} else {
 						const pre = document.createElement("pre");
+						if (info) {
+							pre.dataset.lang = info.toLowerCase();
+						}
 						if (build.at(-1) === "\n") {
 							build = build.substring(0, build.length - 1);
 						}

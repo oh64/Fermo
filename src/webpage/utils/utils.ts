@@ -379,6 +379,17 @@ const iOS =
 	(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export {mobile, iOS};
 
+export const MOBILE_MAX_WIDTH = 600;
+export const COMPACT_MAX_WIDTH = 1012;
+export const mobileLayoutQuery = `(max-width: ${MOBILE_MAX_WIDTH}px)`;
+export const compactLayoutQuery = `(max-width: ${COMPACT_MAX_WIDTH}px)`;
+export function isMobileLayout() {
+	return window.matchMedia(mobileLayoutQuery).matches;
+}
+export function isCompactLayout() {
+	return window.matchMedia(compactLayoutQuery).matches;
+}
+
 export function getViewportHeight() {
 	return (
 		window.visualViewport?.height || document.documentElement.clientHeight || window.innerHeight

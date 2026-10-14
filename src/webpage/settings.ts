@@ -5,6 +5,7 @@ import {
 	isInstanceListLoaded,
 	instancefetch,
 	InstanceInfo,
+	isCompactLayout,
 	removeAni,
 } from "./utils/utils.js";
 import {Emoji} from "./emoji.js";
@@ -68,7 +69,7 @@ export class Buttons implements OptionsElement<unknown> {
 		this.buttonList = buttonList;
 		const htmlarea = document.createElement("div");
 		htmlarea.classList.add("flexgrow", "settingsHTMLArea");
-		if (window.innerWidth <= 1012 && !hideButtons) htmlarea.classList.add("mobileHidden");
+		if (isCompactLayout() && !hideButtons) htmlarea.classList.add("mobileHidden");
 		const buttonTable = this.generateButtons(htmlarea);
 		this.htmlarea = new WeakRef(htmlarea);
 		this.buttonTable = new WeakRef(buttonTable);
@@ -102,7 +103,7 @@ export class Buttons implements OptionsElement<unknown> {
 			if (this.warndiv) {
 				this.warndiv.remove();
 			}
-			if (window.innerWidth <= 1012) {
+			if (isCompactLayout()) {
 				button.closest(".settingbuttons")?.classList.add("mobileHidden");
 				this._showMobileBack();
 			}
@@ -167,7 +168,7 @@ export class Buttons implements OptionsElement<unknown> {
 						if (this.warndiv) this.warndiv.remove();
 						this._renderSection(sectionName, optionsArea);
 					}
-					if (window.innerWidth <= 1012) {
+					if (isCompactLayout()) {
 						sidebar.classList.add("mobileHidden");
 						optionsArea.classList.remove("mobileHidden");
 						this._showMobileBack();
@@ -246,7 +247,7 @@ export class Buttons implements OptionsElement<unknown> {
 						.forEach((el) => el.classList.remove("activeSetting"));
 					header.classList.add("activeSetting");
 					this._renderSection(name, optionsArea);
-					if (window.innerWidth <= 1012) {
+					if (isCompactLayout()) {
 						buttonTable.classList.add("mobileHidden");
 						optionsArea.classList.remove("mobileHidden");
 						this._showMobileBack();
@@ -298,7 +299,7 @@ export class Buttons implements OptionsElement<unknown> {
 		return div;
 	}
 	_showMobileBack() {
-		if (window.innerWidth > 1012) return;
+		if (!isCompactLayout()) return;
 		if (this._backButton) this._backButton.style.display = "";
 	}
 	_hideMobileBack() {

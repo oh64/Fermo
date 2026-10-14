@@ -19,7 +19,7 @@ import {
 	userjson,
 } from "./jsontypes.js";
 import {Emoji} from "./emoji.js";
-import {mobile} from "./utils/utils.js";
+import {isMobileLayout, mobile} from "./utils/utils.js";
 import {I18n} from "./i18n.js";
 import {Hover} from "./hover.js";
 import {Dialog} from "./settings.js";
@@ -408,6 +408,18 @@ class Message extends SnowFlake {
 			{
 				visible: function () {
 					return !!getClientLabelFromNonce(this.nonce);
+				},
+				enabled: () => false,
+			},
+		);
+		Message.contextmenu.addButton(
+			function (this: Message) {
+				return formatTime(new Date(this.timestamp));
+			},
+			() => {},
+			{
+				visible: function () {
+					return isMobileLayout() && !!this.div?.querySelector(".userwrap .pronouns");
 				},
 				enabled: () => false,
 			},
@@ -1302,7 +1314,7 @@ class Message extends SnowFlake {
 				}
 				const time = document.createElement("span");
 				time.textContent = "  " + formatTime(new Date(this.timestamp));
-				time.classList.add("timestamp");
+				time.classList.add("timestamp", "msgtime");
 				userwrap.appendChild(time);
 				const hover = new Hover(new Date(this.timestamp).toString());
 				hover.addEvent(time);

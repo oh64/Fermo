@@ -4017,6 +4017,8 @@ span.instanceStatus {
 }
 .userwrap .pronouns {
 	margin-left: 4px;
+	white-space: nowrap;
+	flex: none;
 }
 
 .userwrap {
@@ -4078,6 +4080,159 @@ span.instanceStatus {
 	margin-top: 4px;
 	padding: 8px;
 	border-radius: 4px;
+}
+
+/* Highlighted code blocks (see codeHighlight.ts) */
+
+pre.codeBlock {
+	position: relative;
+	padding: 30px 10px 8px;
+	overflow: hidden;
+	font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, ui-monospace, monospace;
+}
+
+pre.codeBlock > code.hljs {
+	display: block;
+	overflow-x: auto;
+	padding-bottom: 2px;
+	font: inherit;
+	white-space: pre;
+	text-wrap: nowrap;
+	tab-size: 4;
+	color: var(--code-text);
+	background: none;
+}
+
+.codeBlockLang {
+	position: absolute;
+	top: 7px;
+	left: 10px;
+	font-size: 0.7em;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--secondary-text-soft);
+	opacity: 0.75;
+	pointer-events: none;
+	user-select: none;
+}
+
+.copyCode {
+	position: absolute;
+	top: 5px;
+	right: 6px;
+	padding: 4px 9px;
+	border: none;
+	border-radius: 6px;
+	font-size: 0.72em;
+	font-weight: 500;
+	line-height: 1.1;
+	white-space: nowrap;
+	color: var(--secondary-text);
+	background: color-mix(in srgb, var(--secondary-bg) 70%, transparent);
+	cursor: pointer;
+	opacity: 0.8;
+	transition:
+		opacity 0.15s,
+		background 0.15s,
+		color 0.15s;
+}
+
+.copyCode:hover {
+	opacity: 1;
+	color: var(--primary-text);
+	background: var(--secondary-hover);
+}
+
+.copyCode.copied {
+	opacity: 1;
+	color: var(--green);
+}
+
+/* highlight.js tokens */
+
+.hljs-comment,
+.hljs-quote {
+	color: var(--syntax-comment);
+	font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-meta,
+.hljs-name,
+.hljs-section {
+	color: var(--syntax-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-attribute,
+.hljs-meta .hljs-string {
+	color: var(--syntax-string);
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+	color: var(--syntax-number);
+}
+
+.hljs-title,
+.hljs-built_in,
+.hljs-builtin-name {
+	color: var(--syntax-function);
+}
+
+.hljs-attr,
+.hljs-property,
+.hljs-params {
+	color: var(--syntax-variable);
+}
+
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+	color: var(--syntax-type);
+}
+
+.hljs-tag {
+	color: var(--syntax-comment);
+}
+
+.hljs-link {
+	color: var(--link);
+	text-decoration: underline;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+
+.spoiler pre.codeBlock,
+.spoiler pre.codeBlock * {
+	color: var(--spoiler-bg) !important;
+}
+
+.spoiler:hover pre.codeBlock,
+.spoiler:hover pre.codeBlock * {
+	color: var(--spoiler-hover) !important;
+}
+
+.spoiler pre.codeBlock .copyCode,
+.spoiler pre.codeBlock .codeBlockLang {
+	visibility: hidden;
 }
 
 .media-medium {
@@ -7046,6 +7201,21 @@ fieldset input[type="radio"] {
 		min-height: var(--app-height);
 	}
 
+	#servers {
+		padding-top: var(--safe-top);
+		box-sizing: border-box;
+	}
+
+	.header {
+		height: calc(48px + var(--safe-top));
+		padding-top: var(--safe-top);
+		box-sizing: border-box;
+	}
+
+	#realbox {
+		padding-bottom: calc(28px + var(--safe-bottom));
+	}
+
 	#servers,
 	.channelflex,
 	#mainarea {
@@ -7095,17 +7265,28 @@ fieldset input[type="radio"] {
 	}
 
 	.channelnamediv {
-		padding: 0;
+		padding: var(--safe-top) 0 0;
 	}
 
 	#maintoggleicon {
-		display: block;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 44px;
+		min-height: 44px;
 		padding: 12px;
+		box-sizing: border-box;
 		cursor: pointer;
 	}
 
 	#memberlisttoggleicon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 44px;
+		min-height: 44px;
 		padding: 6px;
+		box-sizing: border-box;
 	}
 
 	#maintoggleicon span {
@@ -7162,6 +7343,10 @@ fieldset input[type="radio"] {
 		height: 32px;
 		width: 32px;
 		height: 32px;
+	}
+
+	.userwrap:has(.pronouns) .msgtime {
+		display: none;
 	}
 
 	.replyflex:before {
@@ -7295,8 +7480,13 @@ fieldset input[type="radio"] {
 
 	.outerTypeBox:not(.noConent) {
 		#mobileSend {
-			width: 25px;
-			margin-left: 4px;
+			width: 28px;
+			height: 28px;
+			margin-left: 8px;
+			padding: 8px;
+			box-sizing: content-box;
+			margin-top: -11px;
+			margin-bottom: -11px;
 		}
 
 		#buttonCol {

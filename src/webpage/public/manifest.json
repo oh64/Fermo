@@ -1,17 +1,22 @@
 {
+	"id": "/app",
 	"name": "Fermo",
+	"short_name": "Fermo",
 	"icons": [
 		{
 			"src": "/logo.webp",
-			"sizes": "512x512"
+			"sizes": "512x512",
+			"type": "image/webp",
+			"purpose": "any"
 		}
 	],
 	"start_url": "/app",
-	"display": "standalone",
 	"scope": "/",
+	"display": "standalone",
+	"display_override": ["standalone", "minimal-ui"],
 	"theme_color": "#05050a",
+	"background_color": "#05050a",
 	"categories": ["social"],
 	"description": "A lightweight chat app for all of your spacebar needs!",
-	"background_color": "#05050a",
 	"offline_enabled": true
 }

@@ -14,6 +14,7 @@ class HoverZoom {
 	private static timer: ReturnType<typeof setTimeout> | null = null;
 	private static pending: HTMLElement | null = null;
 	private static active: HTMLElement | null = null;
+	private static clone: HTMLElement | null = null;
 	private static label: HTMLElement | null = null;
 	private static savedBodyCursor: string | null = null;
 	private static lastLookedAt = 0;
@@ -107,22 +108,17 @@ class HoverZoom {
 		this.shrink();
 		const scale = this.scales.get(elm) ?? 5;
 		const box = elm.getBoundingClientRect();
+		const centerX = box.left + box.width / 2;
+		const centerY = box.top + box.height / 2;
+		const computed = getComputedStyle(elm);
 		const props = new Map<string, string>();
 		const set = (name: string, value: string) => {
 			props.set(name, elm.style.getPropertyValue(name));
 			elm.style.setProperty(name, value);
 		};
-		set("transform-origin", "center");
-		set("transform", `scale(${scale})`);
-		set("transition", "transform 0.15s ease-out");
-		set("position", "relative");
-		set("z-index", "50");
+		set("opacity", "0");
 		set("cursor", "none");
-		if (getComputedStyle(elm).display === "inline") {
-			set("display", "inline-block");
-		}
 		this.originals.set(elm, props);
-		elm.classList.add("emojiZoomed");
 		this.active = elm;
 		this.lastLookedAt = performance.now();
 
@@ -130,6 +126,33 @@ class HoverZoom {
 			this.savedBodyCursor = document.body.style.cursor;
 			document.body.style.cursor = "none";
 		}
+
+		const clone = elm.cloneNode(true) as HTMLElement;
+		Object.assign(clone.style, {
+			position: "fixed",
+			left: centerX + "px",
+			top: centerY + "px",
+			margin: "0",
+			opacity: "1",
+			cursor: "auto",
+			zIndex: "2147483647",
+			pointerEvents: "none",
+			fontFamily: computed.fontFamily,
+			fontSize: computed.fontSize,
+			lineHeight: computed.lineHeight,
+			color: computed.color,
+			transformOrigin: "center",
+			transform: "scale(1)",
+			transition: "transform 0.15s ease-out",
+		});
+		document.body.append(clone);
+		clone.style.marginLeft = -clone.offsetWidth / 2 + "px";
+		clone.style.marginTop = -clone.offsetHeight / 2 + "px";
+		this.clone = clone;
+		requestAnimationFrame(() => {
+			if (this.clone === clone) clone.style.transform = `scale(${scale})`;
+		});
+
 		Hover.remove();
 		this.showLabel(box, scale, this.names.get(elm) || "");
 	}
@@ -142,7 +165,7 @@ class HoverZoom {
 		label.textContent = name;
 		Object.assign(label.style, {
 			position: "fixed",
-			zIndex: "51",
+			zIndex: "2147483647",
 			padding: "0.03in 0.06in",
 			borderRadius: "0.05in",
 			background: "var(--dock-bg, rgba(0, 0, 0, 0.8))",
@@ -181,6 +204,10 @@ class HoverZoom {
 	private static shrink() {
 		const elm = this.active;
 		this.hideLabel();
+		if (this.clone) {
+			this.clone.remove();
+			this.clone = null;
+		}
 		if (this.savedBodyCursor !== null) {
 			document.body.style.cursor = this.savedBodyCursor;
 			this.savedBodyCursor = null;
@@ -197,7 +224,6 @@ class HoverZoom {
 			}
 			this.originals.delete(elm);
 		}
-		elm.classList.remove("emojiZoomed");
 		this.active = null;
 	}
 }

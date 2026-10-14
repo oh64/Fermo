@@ -9,6 +9,7 @@ import {Contextmenu} from "./contextmenu.js";
 import {Channel} from "./channel.js";
 import {I18n} from "./i18n.js";
 import {isUnsafeJsonKey, isAssignableJsonKey} from "./utils/safety.js";
+import {isCompactLayout} from "./utils/utils.js";
 
 class Role extends SnowFlake {
 	permissions: Permissions;
@@ -710,7 +711,7 @@ class RoleList extends Buttons {
 				if (this.warndiv) {
 					this.warndiv.remove();
 				}
-				if (window.innerWidth <= 1012) {
+				if (isCompactLayout()) {
 					button.closest(".settingbuttons")?.classList.add("mobileHidden");
 					html.classList.remove("mobileHidden");
 					const settingsPanel = button.closest(".background");
