@@ -28,10 +28,15 @@ FORCELOCALINSTANCE=1 npm run build
 
 [Click here](./howToStaticallyHost.md)
 
-## AI Code
+## Docker
 
-AI code due to not being GPLv3 compatable is not allowed in this repo. I thought this didn't need to be said, but it does.
-And to be clear, _any_ use of AI is not allowed in Fermo.
+I'm going to make some new hosting instruction but for now, good luck
+https://hub.docker.com/r/oh64chan/fermo
+
+## AI Contributions
+
+AI-generated contributions are not accepted in Fermo. 
+The use of AI tools is strictly prohibited.
 
 ## Link
 
