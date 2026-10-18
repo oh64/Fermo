@@ -185,6 +185,8 @@ function makeCopyButton(code: string): HTMLButtonElement {
 	return button;
 }
 
+const MAX_AUTO_HIGHLIGHT = 10000;
+
 /**
  * Finds every not-yet-processed `<pre>` inside `root`
  */
@@ -202,6 +204,9 @@ export function enhanceCodeBlocks(root: ParentNode) {
 		if (requested) {
 			html = hljs.highlight(raw, {language: requested, ignoreIllegals: true}).value;
 			used = requested;
+		} else if (raw.length > MAX_AUTO_HIGHLIGHT) {
+			html = hljs.highlight(raw, {language: "plaintext"}).value;
+			used = "plaintext";
 		} else {
 			const result = hljs.highlightAuto(raw);
 			html = result.value;

@@ -1640,8 +1640,10 @@ class Message extends SnowFlake {
 			const pollbody = document.createElement("div");
 			pollbody.classList.add("flexttb", "pollBody");
 			let voted = false;
+			let timeSink: {timer?: ReturnType<typeof setTimeout>} = {};
 			const genPoll = () => {
 				if (!this.poll) return;
+				if (timeSink.timer) clearTimeout(timeSink.timer);
 				pollbody.textContent = "";
 				const d = new Date(this.poll.expiry);
 				const expired = +d < Date.now() || this.poll.results?.is_finalized || false;
@@ -1726,12 +1728,12 @@ class Message extends SnowFlake {
 				if (expired) {
 				} else {
 					const expiresAt = document.createElement("span");
+					const sink = (timeSink = {});
 					const updatePollTime = async () => {
 						if (document.contains(expiresAt))
-							expiresAt.textContent = I18n.poll.expires(MarkDown.relTime(d, updatePollTime));
+							expiresAt.textContent = I18n.poll.expires(MarkDown.relTime(d, updatePollTime, sink));
 					};
-					expiresAt.textContent = I18n.poll.expires(MarkDown.relTime(d));
-					queueMicrotask(() => MarkDown.relTime(d, updatePollTime));
+					expiresAt.textContent = I18n.poll.expires(MarkDown.relTime(d, updatePollTime, sink));
 					pollbody.append(expiresAt);
 				}
 			};

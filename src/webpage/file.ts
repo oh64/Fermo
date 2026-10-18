@@ -3,6 +3,7 @@ import {filejson} from "./jsontypes.js";
 import {ImagesDisplay} from "./disimg.js";
 import {makePlayBox, MediaPlayer} from "./media.js";
 import {I18n} from "./i18n.js";
+import {ImageCropper} from "./cropper.js";
 import {createImg} from "./utils/utils.js";
 import {isViewableUrl} from "./utils/safety.js";
 class File {
@@ -189,7 +190,8 @@ class File {
 	}
 	upHTML(files: Blob[], map: WeakMap<Blob, HTMLElement>, file: globalThis.File): HTMLElement {
 		const div = document.createElement("div");
-		let contained = this.getHTML(true, false, file.name.startsWith("SPOILER_"));
+		let wrap: File = this;
+		let contained = wrap.getHTML(true, false, file.name.startsWith("SPOILER_"));
 		div.classList.add("containedFile");
 		div.append(contained);
 		const controls = document.createElement("div");
@@ -229,11 +231,32 @@ class File {
 			}
 			map.set(file, div);
 			contained.remove();
-			contained = this.getHTML(true, false, file.name.startsWith("SPOILER_"));
+			contained = wrap.getHTML(true, false, file.name.startsWith("SPOILER_"));
 			div.append(contained);
 		};
 
+		const cut = document.createElement("button");
+		if (file.type.startsWith("image/")) {
+			const cicon = document.createElement("span");
+			cicon.classList.add("svgicon", "svg-crop");
+			cut.append(cicon);
+			cut.title = I18n.crop.button();
+			cut.onclick = async (_) => {
+				const cropped = await ImageCropper.crop(file);
+				if (!cropped) return;
+				const index = files.indexOf(file);
+				if (index === -1) return;
+				file = files[index] = cropped;
+				wrap = File.initFromBlob(cropped);
+				map.set(file, div);
+				contained.remove();
+				contained = wrap.getHTML(true, false, file.name.startsWith("SPOILER_"));
+				div.append(contained);
+			};
+		}
+
 		div.append(controls);
+		if (file.type.startsWith("image/")) controls.append(cut);
 		controls.append(spoiler, garbage);
 		return div;
 	}

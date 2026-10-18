@@ -5217,7 +5217,7 @@ class Localuser {
 		const insert = emoji.id
 			? `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`
 			: (emoji.emoji as string);
-		const caret = Math.max(0, Math.min(MarkDown.getCaretLength(), md.rawString.length));
+		const caret = Math.max(0, Math.min(md.caretLength, md.rawString.length));
 		md.txt = md.rawString.slice(0, caret) + insert + md.rawString.slice(caret);
 		md.boxupdate(insert.length, false, caret);
 	}
@@ -5240,7 +5240,7 @@ class Localuser {
 		} else if (raw.startsWith(original)) {
 			suffix = raw.slice(original.length);
 		} else {
-			const caret = MarkDown.getCaretLength();
+			const caret = typebox.caretLength;
 			if (Number.isInteger(caret) && caret >= 0 && caret <= raw.length) {
 				prefix = raw.slice(0, caret);
 				suffix = raw.slice(caret);

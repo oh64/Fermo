@@ -10,6 +10,7 @@ import {
 } from "./utils/utils.js";
 import {Emoji} from "./emoji.js";
 import {I18n} from "./i18n.js";
+import {ImageCropper} from "./cropper.js";
 import {Localuser} from "./localuser.js";
 import {MarkDown} from "./markdown.js";
 
@@ -1112,7 +1113,6 @@ class ImageInput extends FileInput {
 		let hasimg = "" !== initImg;
 		const input = document.createElement("input");
 		input.type = "file";
-		input.oninput = this.onChange.bind(this);
 		this.input = new WeakRef(input);
 		input.accept = "image/*";
 		const img = document.createElement("img");
@@ -1132,8 +1132,22 @@ class ImageInput extends FileInput {
 		};
 		this.clearbutton = button;
 
-		input.addEventListener("change", () => {
-			if (!input.files) return;
+		input.addEventListener("change", async () => {
+			if (!input.files || !input.files.length) return;
+			let file = input.files[0];
+			if (file.type.startsWith("image/")) {
+				const cropped = await ImageCropper.crop(file);
+				if (cropped === null) {
+					input.value = "";
+					return;
+				}
+				file = cropped;
+				try {
+					const dataTransfer = new DataTransfer();
+					dataTransfer.items.add(cropped);
+					input.files = dataTransfer.files;
+				} catch {}
+			}
 			const reader = new FileReader();
 			reader.onload = (imgf) => {
 				const res = imgf.target?.result;
@@ -1143,7 +1157,8 @@ class ImageInput extends FileInput {
 				hasimg = true;
 				genImg();
 			};
-			reader.readAsDataURL(input.files[0]);
+			reader.readAsDataURL(file);
+			this.onChange();
 		});
 		const div = document.createElement("div");
 		const span = document.createElement("span");

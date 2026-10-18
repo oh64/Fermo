@@ -18,6 +18,16 @@ const SPACE_RE = /^\s$/;
 const GRAPHEME_SEG = new Intl.Segmenter("en-US", {granularity: "grapheme"});
 const GAE_RAINBOW_RE = /(?<![\p{L}\p{N}_])gae(?![\p{L}\p{N}_])/giu;
 
+const DATE_FORMATS = new Map<string, Intl.DateTimeFormat>();
+function formatDate(date: Date, key: string, options: Intl.DateTimeFormatOptions): string {
+	let format = DATE_FORMATS.get(key);
+	if (!format) {
+		format = new Intl.DateTimeFormat(void 0, options);
+		DATE_FORMATS.set(key, format);
+	}
+	return format.format(date);
+}
+
 function applyGaeRainbow(root: HTMLElement) {
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 	const nodes: Text[] = [];
@@ -105,12 +115,6 @@ class MarkDown {
 	get textContent() {
 		return this.makeHTML().textContent;
 	}
-	static getText() {
-		return text;
-	}
-	static getCaretLength() {
-		return caretLength;
-	}
 	makeHTML({keep = this.keep, stdsize = this.stdsize} = {}) {
 		const html = this.markdown(this.txt, {keep, stdsize});
 		if (
@@ -193,11 +197,11 @@ class MarkDown {
 			}
 		}
 		const span = document.createElement("span");
-		let current = document.createElement("span");
+		let current = "";
 		function appendcurrent() {
-			if (current.innerHTML !== "") {
+			if (current !== "") {
 				span.append(current);
-				current = document.createElement("span");
+				current = "";
 			}
 		}
 		function getCurLast(): Node | undefined {
@@ -251,19 +255,16 @@ class MarkDown {
 					const start = i;
 					for (; i < txt.length && txt[i] !== "\n"; i++) {}
 					const build = txt.slice(start, i);
-					try {
-						if (stdsize) {
-							element = document.createElement("span");
-						}
-						if (keep) {
-							element.append(keepys);
-						}
-						element.appendChild(this.markdown(build, {keep, stdsize}));
-						span.append(element);
-					} finally {
-						i -= 1;
-						continue;
+					if (stdsize) {
+						element = document.createElement("span");
 					}
+					if (keep) {
+						element.append(keepys);
+					}
+					element.appendChild(this.markdown(build, {keep, stdsize}));
+					span.append(element);
+					i -= 1;
+					continue;
 				}
 				if (BULLET_CHARS.has(txt[i + 1])) {
 					let list = document.createElement("ul");
@@ -284,14 +285,14 @@ class MarkDown {
 							for (; j < txt.length && txt[j] !== "\n"; j++) {}
 							const arr = txt.slice(start, j);
 							i = j;
-							const line = this.markdown(arr);
+							const line = this.markdown(arr, {keep, stdsize});
 							if (keep) {
 								if (!first) {
-									current.textContent += "\n";
+									current += "\n";
 								} else {
 									first = false;
 								}
-								current.textContent += build;
+								current += build;
 								appendcurrent();
 								span.append(line);
 								depth = 2;
@@ -339,9 +340,9 @@ class MarkDown {
 			if (txt[i] === "\\") {
 				if (ESCAPE_CHARS.has(txt[i + 1])) {
 					if (keep) {
-						current.textContent += txt[i];
+						current += txt[i];
 					}
-					current.textContent += txt[i + 1];
+					current += txt[i + 1];
 					i++;
 					continue;
 				}
@@ -420,7 +421,7 @@ class MarkDown {
 						if (build.at(-1) === "\n") {
 							build = build.substring(0, build.length - 1);
 						}
-						if (txt[i] === "\n") {
+						if (!keep && txt[i] === "\n") {
 							i++;
 						}
 						pre.textContent = build;
@@ -815,7 +816,7 @@ class MarkDown {
 							i = j;
 
 							if (keep) {
-								current.textContent += `<${build}>`;
+								current += `<${build}>`;
 							} else {
 								appendcurrent();
 								const a = document.createElement("a");
@@ -855,90 +856,19 @@ class MarkDown {
 					appendcurrent();
 					i = j;
 
-					const dateInput = new Date(Number.parseInt(parts[1]) * 1000);
-					let time = "";
-					if (Number.isNaN(dateInput.getTime())) time = build;
-					else {
-						if (parts[3] === "d")
-							time = dateInput.toLocaleString(void 0, {
-								day: "2-digit",
-								month: "2-digit",
-								year: "numeric",
-							});
-						else if (parts[3] === "D")
-							time = dateInput.toLocaleString(void 0, {
-								day: "numeric",
-								month: "long",
-								year: "numeric",
-							});
-						else if (!parts[3] || parts[3] === "f")
-							time =
-								dateInput.toLocaleString(void 0, {
-									day: "numeric",
-									month: "long",
-									year: "numeric",
-								}) +
-								" " +
-								dateInput.toLocaleString(void 0, {
-									hour: "2-digit",
-									minute: "2-digit",
-								});
-						else if (parts[3] === "F")
-							time =
-								dateInput.toLocaleString(void 0, {
-									day: "numeric",
-									month: "long",
-									year: "numeric",
-									weekday: "long",
-								}) +
-								" " +
-								dateInput.toLocaleString(void 0, {
-									hour: "2-digit",
-									minute: "2-digit",
-								});
-						else if (parts[3] === "t")
-							time = dateInput.toLocaleString(void 0, {
-								hour: "2-digit",
-								minute: "2-digit",
-							});
-						else if (parts[3] === "T")
-							time = dateInput.toLocaleString(void 0, {
-								hour: "2-digit",
-								minute: "2-digit",
-								second: "2-digit",
-							});
-						else if (parts[3] === "S")
-							time = dateInput.toLocaleString(void 0, {
-								year: "numeric",
-								month: "2-digit",
-								day: "2-digit",
-								hour: "2-digit",
-								minute: "2-digit",
-								second: "2-digit",
-							});
-						else if (parts[3] === "R")
-							//TODO make this a little less bad
-							time = MarkDown.relTime(new Date(Number.parseInt(parts[1]) * 1000));
-						else if (parts[3] === "S")
-							time =
-								dateInput.toLocaleString(void 0, {
-									day: "numeric",
-									month: "numeric",
-									year: "numeric",
-								}) +
-								" " +
-								dateInput.toLocaleString(void 0, {
-									hour: "2-digit",
-									minute: "2-digit",
-									second: "2-digit",
-								});
-					}
-
 					const timeElem = document.createElement("span");
 					timeElem.setAttribute("real", build);
 					timeElem.contentEditable = "false";
 					timeElem.classList.add("markdown-timestamp");
-					timeElem.textContent = time;
+					const dateInput = new Date(Number.parseInt(parts[1]) * 1000);
+					if (Number.isNaN(dateInput.getTime())) timeElem.textContent = build;
+					else
+						timeElem.textContent = MarkDown.timestampText(
+							dateInput,
+							parts[3],
+							timeElem,
+							!keep && !stdsize,
+						);
 					span.appendChild(timeElem);
 					continue;
 				}
@@ -1068,23 +998,83 @@ class MarkDown {
 					}
 				}
 			}
-			current.textContent += txt[i];
+			current += txt[i];
 		}
 		appendcurrent();
 		const last = getCurLast();
-		if (last && last instanceof Text && last.textContent === "\n" && Error.prototype.stack === "") {
-			span.append(current);
-		}
 		if (
 			last &&
 			last instanceof HTMLElement &&
 			(last.contentEditable === "false" || last instanceof HTMLBRElement)
 		) {
-			span.append(current);
+			span.append(document.createElement("span"));
 		}
 		return span;
 	}
-	static relTime(date: Date, nextUpdate?: () => void): string {
+	static timestampText(
+		date: Date,
+		style: string | undefined,
+		elem: HTMLElement,
+		live: boolean,
+	): string {
+		if (style === "R") {
+			if (!live) return MarkDown.relTime(date);
+			const update = () => {
+				if (!document.contains(elem)) return;
+				elem.textContent = MarkDown.relTime(date, update);
+			};
+			return MarkDown.relTime(date, update);
+		}
+		const fullDate: Intl.DateTimeFormatOptions = {
+			day: "numeric",
+			month: "long",
+			year: "numeric",
+		};
+		const clock: Intl.DateTimeFormatOptions = {hour: "2-digit", minute: "2-digit"};
+		const withSeconds: Intl.DateTimeFormatOptions = {
+			hour: "2-digit",
+			minute: "2-digit",
+			second: "2-digit",
+		};
+		switch (style) {
+			case "d":
+				return formatDate(date, "d", {
+					day: "2-digit",
+					month: "2-digit",
+					year: "numeric",
+				});
+			case "D":
+				return formatDate(date, "D", fullDate);
+			case "t":
+				return formatDate(date, "t", clock);
+			case "T":
+				return formatDate(date, "T", withSeconds);
+			case "F":
+				return (
+					formatDate(date, "F", {...fullDate, weekday: "long"}) + " " + formatDate(date, "t", clock)
+				);
+			case "S":
+				return (
+					formatDate(date, "S", {
+						year: "numeric",
+						month: "2-digit",
+						day: "2-digit",
+					}) +
+					" " +
+					formatDate(date, "T", withSeconds)
+				);
+			default:
+				// "f" and the bare `<t:>` form
+				return formatDate(date, "D", fullDate) + " " + formatDate(date, "t", clock);
+		}
+	}
+	static RELTIME_MIN_UPDATE = 10000;
+	static relFormatter: {lang: string; fmt: Intl.RelativeTimeFormat} | undefined;
+	static relTime(
+		date: Date,
+		nextUpdate?: () => void,
+		sink?: {timer?: ReturnType<typeof setTimeout>},
+	): string {
 		const r = Date.now() - +date;
 		if (isNaN(r)) return "NaN";
 		const up = r < 0;
@@ -1098,36 +1088,47 @@ class MarkDown {
 		minutes -= hours * 60;
 		let days = Math.floor(hours / 24);
 		hours -= days * 24;
-		let years = Math.floor(days / 24);
+		const years = Math.floor(days / 365);
 		days -= years * 365;
+		let months = Math.floor(days / 30);
+		days -= months * 30;
 
-		const formatter = new Intl.RelativeTimeFormat(I18n.lang, {style: "short"});
+		const elapsed =
+			round + (seconds + (minutes + (hours + (days + months * 30) * 24) * 60) * 60) * 1000;
+		const schedule = (delay: number) => {
+			if (!nextUpdate) return;
+			const timer = setTimeout(nextUpdate, Math.max(delay, MarkDown.RELTIME_MIN_UPDATE));
+			if (sink) sink.timer = timer;
+		};
+		if (!MarkDown.relFormatter || MarkDown.relFormatter.lang !== I18n.lang) {
+			MarkDown.relFormatter = {
+				lang: I18n.lang,
+				fmt: new Intl.RelativeTimeFormat(I18n.lang, {style: "short"}),
+			};
+		}
+		const formatter = MarkDown.relFormatter.fmt;
+		const YEAR = 1000 * 60 * 60 * 24 * 365;
+		const DAY = 1000 * 60 * 60 * 24;
 		if (years) {
-			if (nextUpdate) {
-				const ti = round + (seconds + (minutes + (hours + days * 24) * 60) * 60) * 1000;
-				setTimeout(nextUpdate, up ? 1000 * 60 * 60 * 24 * 365 - ti : ti);
-			}
+			if (nextUpdate) schedule(up ? YEAR - elapsed : elapsed);
 			return formatter.format(up ? years : -years, "year");
+		} else if (months) {
+			if (nextUpdate) schedule(up ? DAY * 30 - elapsed : elapsed);
+			return formatter.format(up ? months : -months, "month");
 		} else if (days) {
-			if (nextUpdate) {
-				const ti = round + (seconds + (minutes + hours * 60) * 60) * 1000;
-				setTimeout(nextUpdate, up ? 1000 * 60 * 60 * 24 - ti : ti);
-			}
+			const inDay = elapsed % DAY;
+			if (nextUpdate) schedule(up ? DAY - inDay : inDay);
 			return formatter.format(up ? days : -days, "days");
 		} else if (hours) {
-			if (nextUpdate) {
-				const ti = round + (seconds + minutes * 60) * 1000;
-				setTimeout(nextUpdate, up ? 1000 * 60 * 60 - ti : ti);
-			}
+			const inHour = elapsed % (1000 * 60 * 60);
+			if (nextUpdate) schedule(up ? 1000 * 60 * 60 - inHour : inHour);
 			return formatter.format(up ? hours : -hours, "hours");
 		} else if (minutes) {
-			if (nextUpdate) {
-				const ti = round + seconds * 1000;
-				setTimeout(nextUpdate, up ? 1000 * 60 - ti : ti);
-			}
+			const inMinute = elapsed % (1000 * 60);
+			if (nextUpdate) schedule(up ? 1000 * 60 - inMinute : inMinute);
 			return formatter.format(up ? minutes : -minutes, "minutes");
 		} else {
-			if (nextUpdate) setTimeout(nextUpdate, up ? 1000 - round : round);
+			if (nextUpdate) schedule(up ? 1000 - round : round);
 			return formatter.format(up ? seconds : -seconds, "seconds");
 		}
 	}
@@ -1136,6 +1137,8 @@ class MarkDown {
 		e.currentTarget.classList.add("unspoiled");
 	}
 	onUpdate: (upto: string, pre: boolean) => unknown = () => {};
+	caretText = "";
+	caretLength = 0;
 	box = new WeakRef(document.createElement("div"));
 	giveBox(box: HTMLDivElement, onUpdate: (upto: string, pre: boolean) => unknown = () => {}) {
 		this.box = new WeakRef(box);
@@ -1149,11 +1152,12 @@ class MarkDown {
 				prevcontent = content;
 				this.txt = content;
 				this.boxupdate(undefined, undefined, undefined, isBackSpace);
-				MarkDown.gatherBoxText(box);
 			}
 		};
+		let pendingGather = 0;
 		const scheduleGather = (isBackSpace = false) => {
-			requestAnimationFrame(() => gatherBoxContents(isBackSpace));
+			cancelAnimationFrame(pendingGather);
+			pendingGather = requestAnimationFrame(() => gatherBoxContents(isBackSpace));
 		};
 		box.addEventListener("keydown", (_) => {
 			if (_.isComposing) return;
@@ -1265,15 +1269,18 @@ class MarkDown {
 		if (!this.boxEnabled) return;
 		const box = this.box.deref();
 		if (!box) return;
+		const caret = {text: "", len: 0};
+		const formatted = {formatted: false};
 		let restore: undefined | ((backspace: boolean) => void);
 		if (this.customBox) {
-			restore = saveCaretPosition(box, offset, this.customBox[1], computedLength);
+			restore = saveCaretPosition(box, offset, this.customBox[1], computedLength, caret);
 		} else {
 			restore = saveCaretPosition(
 				box,
 				offset,
-				MarkDown.gatherBoxText.bind(MarkDown),
+				(elem) => MarkDown.gatherBoxText(elem, formatted),
 				computedLength,
+				caret,
 			);
 		}
 
@@ -1307,10 +1314,12 @@ class MarkDown {
 		}
 		if (restore) {
 			restore(backspace);
+			this.caretText = caret.text;
+			this.caretLength = caret.len;
 		}
-		this.onUpdate(text, formatted);
+		this.onUpdate(this.caretText, formatted.formatted);
 	}
-	static gatherBoxText(element: HTMLElement): string {
+	static gatherBoxText(element: HTMLElement, out?: {formatted: boolean}): string {
 		if (element.tagName.toLowerCase() === "img") {
 			return (element as HTMLImageElement).alt;
 		}
@@ -1321,9 +1330,7 @@ class MarkDown {
 			return element.getAttribute("real") as string;
 		}
 		if (element.tagName.toLowerCase() === "pre" || element.tagName.toLowerCase() === "samp") {
-			formatted = true;
-		} else {
-			formatted = false;
+			if (out) out.formatted = true;
 		}
 		let build = "";
 		for (let _gi = 0; _gi < element.childNodes.length; _gi++) {
@@ -1334,7 +1341,7 @@ class MarkDown {
 
 				continue;
 			}
-			const text = this.gatherBoxText(thing as HTMLElement);
+			const text = this.gatherBoxText(thing as HTMLElement, out);
 			if (text) {
 				build += text;
 			}
@@ -1493,14 +1500,12 @@ class MarkDown {
 }
 
 //solution from https://stackoverflow.com/questions/4576694/saving-and-restoring-caret-position-for-contenteditable-div
-let text = "";
-let caretLength = 0;
-let formatted = false;
 function saveCaretPosition(
 	context: HTMLElement,
 	offset = 0,
 	txtLengthFunc = MarkDown.gatherBoxText.bind(MarkDown),
 	computedLength: void | number = undefined,
+	out?: {text: string; len: number},
 ) {
 	const selection = window.getSelection() as Selection;
 	if (!selection || selection.rangeCount === 0) return;
@@ -1512,14 +1517,14 @@ function saveCaretPosition(
 		const container = document.createElement("div");
 		container.append(preRange.cloneContents());
 		const build = txtLengthFunc(container);
-		text = build;
+		if (out) out.text = build;
 		let len = build.length;
 		if (computedLength !== undefined) {
 			len = computedLength;
 		}
 		len = Math.min(len, txtLengthFunc(context).length);
 		len += offset;
-		caretLength = len;
+		if (out) out.len = len;
 
 		return function restore(backspace = false) {
 			if (!selection) return;
@@ -1612,7 +1617,7 @@ function getTextNodeAtPosition(
 				}
 			}
 		} else {
-			const returny = getTextNodeAtPosition(node, index);
+			const returny = getTextNodeAtPosition(node, index, txtLengthFunc);
 			if (returny.position === -1) {
 				index = 0;
 				continue;
@@ -1631,6 +1636,13 @@ function getTextNodeAtPosition(
 				position,
 			};
 		}
+	}
+	const lastChild = root.lastChild;
+	if (lastChild instanceof HTMLSpanElement && !lastChild.childNodes.length) {
+		return {
+			node: lastChild,
+			position: 0,
+		};
 	}
 	const span = document.createElement("span");
 	root.appendChild(span);

@@ -222,6 +222,11 @@
 		"required": "$1 is a required part of this command"
 	},
 	"confirmGuildLeave": "Are you sure you want to leave $1",
+	"crop": {
+		"confirm": "Crop",
+		"noCrop": "Use full image",
+		"button": "Crop image"
+	},
 	"copyLink": "Copy message link",
 	"copyRegLink": "Copy link",
 	"copymessageid": "Copy message id",
