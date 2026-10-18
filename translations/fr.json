@@ -181,6 +181,10 @@
     },
     "channelLink": "# $1",
     "clientDesc": "Version du client : $1\n\n[Rejoignez la guilde officielle du client Fermo]($2/invite/WYbNha?instance=https%3A%2F%2Fspacebar.chat)\n\n[Contribuez à la traduction du client Fermo](https://localization.sovrahi.com/projects/fermo/) \n\n[Contribuez au client Fermo](https://git.sovrahi.com/oh64/Fermo)\n\n[Contribuez au serveur Spacebar (l'infrastructure derrière Fermo)](https://github.com/spacebarchat/server)\n\n\nDroits calculés : $3",
+    "codeBlock": {
+        "copied": "Copié !",
+        "copy": "Copier"
+    },
     "commands": {
         "errorNotValid": "$1 n'est pas un choix valide pour $2",
         "required": "$1 est une partie requise de cette commande"
@@ -504,6 +508,7 @@
         "never": "Jamais",
         "noAccount": "Créez un compte pour accepter l'invitation",
         "notFound": "Invitation introuvable",
+        "showPreview": "Afficher l'aperçu de l'invitation",
         "subtext": "à $1 sur $2",
         "used": "Utilisée $1"
     },
@@ -570,7 +575,7 @@
         "installDesc": "Installer le client Fermo vous permettra de l'ouvrir dans sa propre fenêtre et de le faire fonctionner comme une application séparée ! Vous pouvez également continuer à utiliser le client Fermo dans votre navigateur web comme auparavant, et le fonctionnement restera le même.",
         "installJank": "Installer le client Fermo",
         "invalidSoundFormat": "Veuillez importer un fichier MP3, OGG ou WebM.",
-        "language": "Langue :",
+        "language": "Langue",
         "manageBot": "Gérer le bot",
         "manageInstance": "Gérer l'instance",
         "mustTypePhrase": "Pour supprimer votre compte, vous devez saisir la phrase",
@@ -623,7 +628,7 @@
         "tokenDisplay": "Jeton : $1",
         "trace": "Traces",
         "trusted": "Domaines de confiance",
-        "trustedDesc": "Lorsque vous cliquez sur un lien provenant de ces domaines, ils ne vous demanderont ***pas*** l'autorisation d'ouvrir le lien, contrairement aux autres liens. N'accordez cette autorisation qu'aux sites de confiance.",
+        "trustedDesc": "Lorsque vous cliquez sur des liens vous redirigeant vers ces domaines, vous ne serez ***pas*** invité à donner votre autorisation pour les ouvrir, comme c'est le cas pour les autres liens ; n'accordez cette autorisation qu'aux domaines auxquels vous faites confiance, tels que \"https://fermo.sbar.fyi\".",
         "trustedDomainPlaceholder": "example.com ou *.example.com",
         "updateSettings": "Paramètres de mise à jour",
         "updatesYay": "Mises à jour disponibles !",
@@ -651,6 +656,7 @@
         },
         "logout": "Se déconnecter"
     },
+    "makePoll": "Créer un sondage",
     "manageInstance": {
         "AreYouSureStop": "Êtes-vous sûr·e de vouloir arrêter cette instance ?",
         "TokenFormats": {
@@ -734,6 +740,12 @@
     },
     "otherAt": "$1 à $2",
     "permissions": {
+        "categories": {
+            "advanced": "Autorisations avancées",
+            "apps": "Autorisations des applications",
+            "events": "Autorisations relatives aux événements",
+            "general": "Permissions générales du serveur"
+        },
         "descriptions": {
             "ADD_REACTIONS": "Permet aux membres du rôle d'ajouter des réactions aux messages dans les canaux textuels.",
             "ADMINISTRATOR": "Accorde TOUTES les permissions ci-dessous aux membres du rôle, contourne TOUTES les permissions individuelles des canaux. Seuls vous-même et les membres/bots de confiance absolue devraient avoir cette permission DANGEREUSE !!",
@@ -842,12 +854,35 @@
         }
     },
     "pinMessage": "Épingler le message",
+    "poll": {
+        "answers": "Réponses :",
+        "count": "$1 {{PLURAL:$1|vote|votes}} $2%",
+        "durCount": {
+            "1": "1 heure",
+            "168": "7 jours",
+            "24": "24 heures",
+            "336": "14 jours",
+            "4": "4 heures",
+            "72": "3 jours",
+            "8": "8 heures"
+        },
+        "duration": "Durée :",
+        "expires": "Expire dans : $1",
+        "mult": "Autoriser les réponses multiples :",
+        "newAnswer": "Nouvelle réponse",
+        "question": "Question :",
+        "tie": "Ce fut un ex aequo !",
+        "view": "Voir le sondage",
+        "warning": "Avertissement : les sondages ne sont pris en charge que par une minorité de clients, il est donc possible que certaines personnes ne puissent ni les voir ni y répondre.",
+        "winningAnswer": "Réponse gagnante : $1%"
+    },
     "profile": {
         "bio": "À propos de moi :",
         "joined": "Compte créé : $1",
         "joinedMember": "A rejoint $1 : $2",
         "mut": "Guildes en commun",
         "mutFriends": "Amis en commun",
+        "notes": "Notes sur l'utilisateur",
         "permInfo": "Permissions",
         "userInfo": "Informations sur l'utilisateur"
     },
@@ -910,7 +945,8 @@
         "nofind": "Il semble qu'il n'y ait aucun message correspondant à votre recherche, essayez peut-être d'élargir votre recherche pour trouver ce que vous recherchez",
         "old": "Ancien",
         "page": "Page $1",
-        "search": "Rechercher"
+        "search": "Rechercher",
+        "settings": "Paramètres de recherche"
     },
     "searchGifs": "Chercher sur $1",
     "settings": {
@@ -969,7 +1005,7 @@
         "capVerifying": "Vérification",
         "chooseLanguageTitle": "Choisir la langue de traduction",
         "confirmLanguage": "Confirmer",
-        "confirmText": "La traduction complète du message sera envoyée à Sovrahi pour être traduite.\nAucune autre donnée n'est envoyée.\nVoulez-vous continuer ?",
+        "confirmText": "Le texte intégral de votre message sera envoyé à <a href=\"https://sovrahi.com\">Sovrahi</a> pour être traduit.\n\nSeul le texte que vous souhaitez traduire est envoyé. Aucune information relative à votre compte, aucune donnée personnelle ni aucun contexte supplémentaire ne sont partagés.\n\nVos données ne sont utilisées à aucune autre fin que la fourniture du service de traduction.\n\nSovrahi est développé et maintenu par oh64, qui dirige Sovrahi et est l'actuel responsable de la maintenance de Fermo.\n\nSouhaitez-vous continuer ?",
         "confirmTitle": "Traduire le message",
         "errorAuth": "L'authentification a échoué. Veuillez réessayer.",
         "errorRateLimited": "Limite de traduction atteinte. Veuillez réessayer plus tard.",
@@ -990,6 +1026,7 @@
     "unableToPin": "Impossible d'épingler le message",
     "unpinMessage": "Désépingler le message",
     "updateAv": "Mises à jour disponibles",
+    "upload": "Téléverser des fichiers",
     "uploadBanner": "Importer une bannière :",
     "uploadFilesText": "Importez vos fichiers ici !",
     "uploadPfp": "Importer un avatar :",
