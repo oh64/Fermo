@@ -710,6 +710,7 @@
         "reactionAdd": "Ajouter une réaction",
         "reactions": "Voir les réactions",
         "reactionsTitle": "Réactions",
+        "removeEmbeds": "Supprimer tous les embeds",
         "report": "Signaler le message",
         "retry": "Renvoyer le message",
         "thread": "$1 a créé un fil: $2",

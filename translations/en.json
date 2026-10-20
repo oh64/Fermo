@@ -696,6 +696,7 @@
 		"threadOptions": "Thread options",
 		"reactions": "View reactions",
 		"reactionsTitle": "Reactions",
+		"removeEmbeds": "Remove all embeds",
 		"retry": "Resend errored message",
 		"translate": "Translate",
 		"viewrest": "View rest",

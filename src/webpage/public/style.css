@@ -4608,6 +4608,35 @@ span .quote:last-of-type .quoteline {
 .linkembed {
 	margin-top: 4px;
 }
+.embedwrap {
+	position: relative;
+	width: fit-content;
+	max-width: 100%;
+}
+.embedRemove {
+	display: none;
+	position: absolute;
+	top: -6px;
+	right: -6px;
+	width: 20px;
+	height: 20px;
+	padding: 3px;
+	border-radius: 100%;
+	background: var(--background-tertiary, var(--embed-bg-side));
+	cursor: pointer;
+	z-index: 1;
+	&:hover {
+		background: var(--primary-text-soft);
+	}
+}
+.embedwrap:hover .embedRemove {
+	display: block;
+}
+@media (hover: none) {
+	.embedRemove {
+		display: block;
+	}
+}
 
 .embed-color {
 	width: 400px;

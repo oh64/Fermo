@@ -614,6 +614,23 @@ class Message extends SnowFlake {
 	canDelete() {
 		return this.channel.hasPermission("MANAGE_MESSAGES") || this.author === this.localuser.user;
 	}
+    canRemoveEmbeds() {
+        return false
+		if (!this.embeds.length) return false;
+		return this.author.id === this.localuser.user.id || this.channel.hasPermission("MANAGE_MESSAGES");
+	}
+	async removeEmbeds() {
+		const flags = this.flags | (1 << 2);
+		const f = await fetch(this.info.api + "/channels/" + this.channel.id + "/messages/" + this.id, {
+			method: "PATCH",
+			headers: this.headers,
+			body: JSON.stringify({flags}),
+		});
+		if (!f.ok) return;
+		this.flags = flags;
+		this.embeds = [];
+		this.generateMessage();
+	}
 	canTranslate() {
 		if (!TranslationService.canTranslateContent(this.content?.rawString)) return false;
 		if (this.ephemeral) return false;
@@ -1418,8 +1435,22 @@ class Message extends SnowFlake {
 			}
 			if (this.embeds.length) {
 				const embeds = document.createElement("div");
+				const canRemove = this.canRemoveEmbeds();
 				for (const thing of this.embeds) {
-					embeds.appendChild(thing.generateHTML());
+					const wrap = document.createElement("div");
+					wrap.classList.add("embedwrap");
+					wrap.appendChild(thing.generateHTML());
+					if (canRemove) {
+						const del = document.createElement("div");
+						del.classList.add("embedRemove", "svgicon", "svg-x");
+						new Hover(I18n.message.removeEmbeds()).addEvent(del);
+						del.onclick = (e) => {
+							e.stopPropagation();
+							this.removeEmbeds();
+						};
+						wrap.appendChild(del);
+					}
+					embeds.appendChild(wrap);
 				}
 				messagedwrap.appendChild(embeds);
 			}
