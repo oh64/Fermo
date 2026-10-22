@@ -30,6 +30,7 @@ import {Permissions} from "./permissions.js";
 import {Channel} from "./channel.js";
 import {isHttpUrl, isUnsafeJsonKey, isAssignableJsonKey} from "./utils/safety.js";
 import {getDeveloperSettings} from "./utils/storage/devSettings";
+import {readStorageJson, writeStorageJson} from "./utils/storage/json.js";
 import {ReportMenu} from "./reporting/report.js";
 import {CDNParams} from "./utils/cdnParams.js";
 import {trimTrailingSlashes} from "./utils/netUtils.js";
@@ -1354,7 +1355,7 @@ class User extends SnowFlake {
 			closeProfile();
 			const d = new Dialog("Bot Config");
 			const opt = d.options;
-			const configs: Record<string, number> = JSON.parse(localStorage.getItem(storageKey) || "{}");
+			const configs = readStorageJson<Record<string, number>>(storageKey, {});
 			const flags = configs[this.id] || 0;
 			const FLAG_HIDE_WEBHOOK = 1;
 			const box = opt.addCheckboxInput('Hide "WEBHOOK" tag in chat', () => {}, {
@@ -1366,7 +1367,7 @@ class User extends SnowFlake {
 				} else {
 					configs[this.id] = (configs[this.id] || 0) & ~FLAG_HIDE_WEBHOOK;
 				}
-				localStorage.setItem(storageKey, JSON.stringify(configs));
+				writeStorageJson(storageKey, configs);
 			};
 			d.show();
 		};

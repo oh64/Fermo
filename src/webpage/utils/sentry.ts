@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/browser";
+import {getPerfSnapshot} from "./perf.js";
 
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 const tunnel = import.meta.env.VITE_SENTRY_TUNNEL as string | undefined;
@@ -48,6 +49,8 @@ export async function initSentry(): Promise<void> {
 	if (tracesSampleRate > 0) {
 		Sentry.addIntegration(Sentry.browserTracingIntegration());
 	}
+
+	Sentry.setContext("fermo_perf", JSON.parse(JSON.stringify(getPerfSnapshot())));
 
 	initialized = true;
 }

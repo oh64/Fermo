@@ -1,6 +1,7 @@
 import {I18n} from "./i18n.js";
 import {AccountSwitcher} from "./utils/switcher.js";
 import {createImg, getBulkUsers} from "./utils/utils.js";
+import {setUserInfos} from "./utils/storage/userInfos.js";
 import {findJoinableAccounts} from "./utils/instanceJoin.js";
 if (window.location.pathname.startsWith("/invite"))
 	(async () => {
@@ -94,7 +95,7 @@ if (window.location.pathname.startsWith("/invite"))
 			}).then(() => {
 				users.currentuser = user.uid;
 				sessionStorage.setItem("currentuser", user.uid);
-				localStorage.setItem("userinfos", JSON.stringify(users));
+				setUserInfos(users);
 				window.location.href = "/channels/" + guildinfo.id;
 			});
 		}

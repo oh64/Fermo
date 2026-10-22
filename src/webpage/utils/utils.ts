@@ -6,6 +6,8 @@ import {isLoopback, trimTrailingSlashes} from "./netUtils";
 import {getLocalSettings, ServiceWorkerMode, setLocalSettings} from "./storage/localSettings";
 import {getPreferences} from "./storage/userPreferences";
 import {getDeveloperSettings} from "./storage/devSettings";
+import {getUserInfos, setUserInfos, updateUserInfos} from "./storage/userInfos.js";
+import {readStorageJson} from "./storage/json.js";
 import {MarkDown} from "../markdown.js";
 
 fix();
@@ -37,7 +39,7 @@ export async function setTheme(theme?: string) {
 	console.log(theme);
 }
 export function getBulkUsers() {
-	const json = getBulkInfo();
+	const json = getUserInfos();
 	apiDoms.clear();
 	for (const thing in json.users) {
 		try {
@@ -60,29 +62,8 @@ export function getBulkUsers() {
 	}
 	return json;
 }
-export function getBulkInfo() {
-	return JSON.parse(localStorage.getItem("userinfos") as string);
-}
 export function setDefaults() {
-	let userinfos = getBulkInfo();
-	if (!userinfos) {
-		localStorage.setItem(
-			"userinfos",
-			JSON.stringify({
-				currentuser: null,
-				users: {},
-				preferences: {
-					theme: "Dark",
-					notifications: false,
-					notisound: "three",
-				},
-			}),
-		);
-		userinfos = getBulkInfo();
-	}
-	if (userinfos.users === undefined) {
-		userinfos.users = {};
-	}
+	const userinfos = getUserInfos();
 	if (userinfos.accent_color === undefined) {
 		userinfos.accent_color = "#3096f7";
 	}
@@ -101,7 +82,7 @@ export function setDefaults() {
 		console.warn("uhoh");
 		userinfos.preferences.notisound = "three";
 	}
-	localStorage.setItem("userinfos", JSON.stringify(userinfos));
+	setUserInfos(userinfos);
 }
 setDefaults();
 export class Specialuser {
@@ -168,20 +149,20 @@ export class Specialuser {
 		return true;
 	}
 	remove() {
-		const info = getBulkInfo();
-		delete info.users[this.uid];
-		if (info.currentuser === this.uid) {
-			const user = info.users[0];
-			if (user) {
-				info.currentuser = new Specialuser(user).uid;
-			} else {
-				info.currentuser = null;
+		updateUserInfos((info) => {
+			delete info.users[this.uid];
+			if (info.currentuser === this.uid) {
+				const user = info.users[0];
+				if (user) {
+					info.currentuser = new Specialuser(user).uid;
+				} else {
+					info.currentuser = null;
+				}
 			}
-		}
+		});
 		if (sessionStorage.getItem("currentuser") === this.uid) {
 			sessionStorage.removeItem("currentuser");
 		}
-		localStorage.setItem("userinfos", JSON.stringify(info));
 	}
 	set pfpsrc(e) {
 		this.json.pfpsrc = e;
@@ -244,49 +225,49 @@ export class Specialuser {
 		return this.json;
 	}
 	updateLocal() {
-		const info = getBulkInfo();
-		info.users[this.uid] = this.toJSON();
-		localStorage.setItem("userinfos", JSON.stringify(info));
+		updateUserInfos((info) => {
+			info.users[this.uid] = this.toJSON();
+		});
 	}
 }
 export function trimswitcher() {
-	const json = getBulkInfo();
-	const map = new Map();
-	for (const thing in json.users) {
-		const user = json.users[thing];
-		let wellknown = user.serverurls.wellknown;
-		if (wellknown.at(-1) !== "/") {
-			wellknown += "/";
-		}
-		wellknown = (user.id || user.email) + "@" + wellknown;
-		if (map.has(wellknown)) {
-			const otheruser = map.get(wellknown);
-			if (otheruser[1].serverurls.wellknown.at(-1) === "/") {
-				delete json.users[otheruser[0]];
-				map.set(wellknown, [thing, user]);
-			} else {
-				delete json.users[thing];
-			}
-		} else {
-			map.set(wellknown, [thing, user]);
-		}
-	}
-	for (const thing in json.users) {
-		if (thing.at(-1) === "/") {
+	updateUserInfos((json) => {
+		const map = new Map();
+		for (const thing in json.users) {
 			const user = json.users[thing];
-			delete json.users[thing];
-			json.users[thing.slice(0, -1)] = user;
+			let wellknown = user.serverurls.wellknown;
+			if (wellknown.at(-1) !== "/") {
+				wellknown += "/";
+			}
+			wellknown = (user.id || user.email) + "@" + wellknown;
+			if (map.has(wellknown)) {
+				const otheruser = map.get(wellknown);
+				if (otheruser[1].serverurls.wellknown.at(-1) === "/") {
+					delete json.users[otheruser[0]];
+					map.set(wellknown, [thing, user]);
+				} else {
+					delete json.users[thing];
+				}
+			} else {
+				map.set(wellknown, [thing, user]);
+			}
 		}
-	}
-	localStorage.setItem("userinfos", JSON.stringify(json));
+		for (const thing in json.users) {
+			if (thing.at(-1) === "/") {
+				const user = json.users[thing];
+				delete json.users[thing];
+				json.users[thing.slice(0, -1)] = user;
+			}
+		}
+	});
 }
 export function adduser(user: typeof Specialuser.prototype.json): Specialuser {
 	const suser = new Specialuser(user);
-	const info = getBulkInfo();
-	info.users[suser.uid] = suser;
-	info.currentuser = suser.uid;
+	updateUserInfos((info) => {
+		info.users[suser.uid] = suser;
+		info.currentuser = suser.uid;
+	});
 	sessionStorage.setItem("currentuser", suser.uid);
-	localStorage.setItem("userinfos", JSON.stringify(info));
 	return suser;
 }
 class Directory {
@@ -546,6 +527,10 @@ export async function getapiurls(str: string): Promise<InstanceUrls | null> {
 	} catch {
 		return await getApiUrlsV1(str);
 	}
+}
+
+export function getInstanceUrls(): InstanceUrls | null {
+	return readStorageJson<InstanceUrls | null>("instanceinfo", null);
 }
 
 //region Instance list

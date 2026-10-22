@@ -1,11 +1,16 @@
 import {I18n} from "./i18n.js";
 import {Dialog, FormError} from "./settings.js";
+import {readStorageJson} from "./utils/storage/json.js";
 await I18n.done;
-const info = JSON.parse(localStorage.getItem("instanceinfo") as string);
+const info: {api?: string} = readStorageJson("instanceinfo", {});
 
 let recoveryToken: string | undefined = undefined;
 
 function makeMenu2(email: string | void) {
+	if (!info.api) {
+		window.location.href = "/login";
+		return;
+	}
 	const d2 = new Dialog("");
 	d2.options.addTitle(I18n.login.recovery());
 	const headers = {

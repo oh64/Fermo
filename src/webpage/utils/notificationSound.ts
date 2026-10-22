@@ -1,8 +1,9 @@
 import {getPreferences, setPreferences, UserPreferences} from "./storage/userPreferences.js";
 import {
-	getSoundArrayBuffer,
+	deleteSound,
+	getSoundBlob,
+	migrateDataUrlSounds,
 	saveSoundBlob,
-	migrateFromLocalStorage,
 } from "./storage/notificationSoundStorage.js";
 
 export type NotificationSoundConfig = {
@@ -64,11 +65,8 @@ export class NotificationSoundManager {
 
 	static async preload(prefs?: UserPreferences) {
 		const p = prefs ?? (await getPreferences());
-		const needsSave = p.customNotificationSounds.some(
-			(s) => (s.type === "single" || s.type === "segments") && s.path.startsWith("data:"),
-		);
-		if (needsSave) {
-			await migrateFromLocalStorage(p.customNotificationSounds as {name: string; path: string}[]);
+		const migrated = await migrateDataUrlSounds(p.customNotificationSounds);
+		if (migrated > 0) {
 			await setPreferences(p);
 		}
 		const sounds = this.getAvailableSounds(p);
@@ -90,6 +88,20 @@ export class NotificationSoundManager {
 		);
 	}
 
+	private static async loadBuffer(path: string): Promise<AudioBuffer> {
+		if (path.startsWith("idb://")) {
+			const key = path.slice("idb://".length);
+			const blob = await getSoundBlob(key);
+			if (!blob) {
+				throw new Error(`Notification sound "${key}" is missing from IndexedDB`);
+			}
+			return this.context.decodeAudioData(await blob.arrayBuffer());
+		}
+		const response = await fetch(path);
+		if (!response.ok) throw new Error(`Could not fetch notification sound: ${path}`);
+		return this.context.decodeAudioData(await response.arrayBuffer());
+	}
+
 	private static async getBuffer(path: string): Promise<AudioBuffer> {
 		const cached = this.buffers.get(path);
 		if (cached) return cached;
@@ -97,24 +109,14 @@ export class NotificationSoundManager {
 		const loading = this.loadingBuffers.get(path);
 		if (loading) return loading;
 
-		const promise = (async () => {
-			let data: ArrayBuffer;
-			if (path.startsWith("idb://")) {
-				const key = path.slice(6);
-				const ab = await getSoundArrayBuffer(key);
-				if (!ab) throw new Error("Sound not found in IndexedDB: " + key);
-				data = ab;
-			} else {
-				const response = await fetch(path);
-				data = await response.arrayBuffer();
-			}
-			const buffer = await this.context.decodeAudioData(data);
-
-			this.buffers.set(path, buffer);
-			this.loadingBuffers.delete(path);
-
-			return buffer;
-		})();
+		const promise = this.loadBuffer(path)
+			.then((buffer) => {
+				this.buffers.set(path, buffer);
+				return buffer;
+			})
+			.finally(() => {
+				this.loadingBuffers.delete(path);
+			});
 
 		this.loadingBuffers.set(path, promise);
 
@@ -198,20 +200,31 @@ export class NotificationSoundManager {
 		return ACCEPTED_AUDIO_TYPES.has(file.type) || ACCEPTED_AUDIO_EXTENSIONS.test(file.name);
 	}
 
-	static readFileAsDataUrl(file: File): Promise<string> {
-		return new Promise((resolve, reject) => {
-			const reader = new FileReader();
-			reader.onload = () => {
-				if (typeof reader.result === "string") resolve(reader.result);
-				else reject(new Error("Invalid file data"));
-			};
-			reader.onerror = () => reject(reader.error);
-			reader.readAsDataURL(file);
-		});
-	}
-
 	static async storeSoundFile(name: string, file: File): Promise<string> {
 		await saveSoundBlob(name, file);
 		return "idb://" + name;
+	}
+
+	/**
+	 * Drop a custom sound from the preferences and from IndexedDB
+	 * Change to the default sound if the removed one was selected
+	 */
+	static async removeCustomSound(prefs: UserPreferences, name: string): Promise<void> {
+		const index = prefs.customNotificationSounds.findIndex((sound) => sound.name === name);
+		if (index === -1) return;
+
+		prefs.customNotificationSounds.splice(index, 1);
+		if (prefs.notificationSound === name) {
+			prefs.notificationSound = BUILTIN_NOTIFICATION_SOUNDS[0].name;
+		}
+		this.buffers.delete("idb://" + name);
+		this.loadingBuffers.delete("idb://" + name);
+		await setPreferences(prefs);
+
+		try {
+			await deleteSound(name);
+		} catch (error) {
+			console.warn("[notificationSound] Could not delete the stored sound", name, error);
+		}
 	}
 }

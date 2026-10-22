@@ -4486,6 +4486,14 @@ span .quote:last-of-type .quoteline {
 	background: var(--mention);
 }
 
+.messageFallback {
+	min-height: 44px;
+	margin: 4px 0;
+	border-radius: 8px;
+	border: 1px dashed color-mix(in srgb, var(--secondary-text), transparent 50%);
+	background: color-mix(in srgb, var(--secondary-bg), transparent 55%);
+}
+
 .gaeRainbow {
 	background-image: linear-gradient(
 		90deg,
@@ -8285,4 +8293,86 @@ img.error::after {
 	.cropHandle-se {
 		margin: auto -14px -14px auto;
 	}
+}
+
+.uiGalleryPanel {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: min(900px, calc(100vw - 32px));
+	height: min(80dvh, 860px);
+	max-height: calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 32px);
+	border-radius: 8px;
+	overflow: hidden;
+	background: var(--primary-bg);
+	box-shadow:
+		0 0 24px var(--shadow),
+		0 0 1.5px var(--primary-text);
+}
+
+.uiGalleryHeader {
+	box-sizing: border-box;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 14px;
+	flex-shrink: 0;
+	background: var(--secondary-bg);
+}
+
+.uiGalleryTitle {
+	margin: 0;
+	font-size: 1.1em;
+}
+
+.uiGalleryClose {
+	margin-left: auto;
+	cursor: pointer;
+	width: 24px;
+	height: 24px;
+	flex-shrink: 0;
+	background: var(--secondary-text);
+}
+
+.uiGalleryScrollWrap {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	width: 100%;
+	flex: 1;
+	min-height: 0;
+}
+
+.uiGalleryScroller {
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
+	padding-bottom: 22px;
+}
+
+.uiGalleryScroller > * {
+	flex: 0;
+}
+
+.uiGallerySection {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	margin: 16px 16px 2px;
+}
+
+.uiGallerySection hr {
+	flex: 1;
+	height: 1px;
+	margin: 0;
+	border: none;
+	background: color-mix(in srgb, var(--secondary-text), transparent 70%);
+}
+
+.uiGallerySection span {
+	font-size: 0.85em;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--secondary-text);
 }

@@ -1,98 +1,63 @@
-// probably really not good
+import {idbDelete, idbGet, idbGetAllKeys, idbSet, openIdb} from "./idb.js";
 
 const DB_NAME = "FermoNotificationSounds";
 const DB_VERSION = 1;
 const STORE_NAME = "sounds";
 
-function openDb(): Promise<IDBDatabase> {
-	return new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, DB_VERSION);
-		req.onupgradeneeded = () => {
-			const db = req.result;
-			if (!db.objectStoreNames.contains(STORE_NAME)) {
-				db.createObjectStore(STORE_NAME);
-			}
-		};
-		req.onsuccess = () => resolve(req.result);
-		req.onerror = () => reject(req.error);
+function db(): Promise<IDBDatabase> {
+	return openIdb(DB_NAME, DB_VERSION, (d) => {
+		if (!d.objectStoreNames.contains(STORE_NAME)) {
+			d.createObjectStore(STORE_NAME);
+		}
 	});
 }
 
 export async function saveSoundBlob(key: string, blob: Blob): Promise<void> {
-	const db = await openDb();
-	return new Promise((resolve, reject) => {
-		const tx = db.transaction(STORE_NAME, "readwrite");
-		tx.objectStore(STORE_NAME).put(blob, key);
-		tx.oncomplete = () => {
-			db.close();
-			resolve();
-		};
-		tx.onerror = () => {
-			db.close();
-			reject(tx.error);
-		};
-	});
+	await idbSet(await db(), STORE_NAME, key, blob);
 }
 
-export async function getSoundArrayBuffer(key: string): Promise<ArrayBuffer | undefined> {
-	const db = await openDb();
-	return new Promise((resolve, reject) => {
-		const tx = db.transaction(STORE_NAME, "readonly");
-		const req = tx.objectStore(STORE_NAME).get(key);
-		req.onsuccess = () => {
-			const blob = req.result as Blob | undefined;
-			if (!blob) {
-				db.close();
-				resolve(undefined);
-				return;
-			}
-			const reader = new FileReader();
-			reader.onload = () => {
-				db.close();
-				resolve(reader.result as ArrayBuffer);
-			};
-			reader.onerror = () => {
-				db.close();
-				reject(reader.error);
-			};
-			reader.readAsArrayBuffer(blob);
-		};
-		req.onerror = () => {
-			db.close();
-			reject(req.error);
-		};
-	});
+export async function getSoundBlob(key: string): Promise<Blob | undefined> {
+	return idbGet<Blob>(await db(), STORE_NAME, key);
 }
 
 export async function deleteSound(key: string): Promise<void> {
-	const db = await openDb();
-	return new Promise((resolve, reject) => {
-		const tx = db.transaction(STORE_NAME, "readwrite");
-		tx.objectStore(STORE_NAME).delete(key);
-		tx.oncomplete = () => {
-			db.close();
-			resolve();
-		};
-		tx.onerror = () => {
-			db.close();
-			reject(tx.error);
-		};
-	});
+	await idbDelete(await db(), STORE_NAME, key);
 }
 
-export async function migrateFromLocalStorage(
-	sounds: {name: string; path: string}[],
-): Promise<void> {
-	const toMigrate = sounds.filter((s) => s.path.startsWith("data:"));
-	if (toMigrate.length === 0) return;
-	for (const sound of toMigrate) {
+export async function listSoundKeys(): Promise<string[]> {
+	const keys = await idbGetAllKeys(await db(), STORE_NAME);
+	return keys.filter((key): key is string => typeof key === "string");
+}
+
+type SoundEntry = {name: string; path?: string; paths?: string[]};
+
+function dataPaths(sound: SoundEntry): string[] {
+	if (sound.path?.startsWith("data:")) return [sound.path];
+	if (sound.paths) return sound.paths.filter((path) => path.startsWith("data:"));
+	return [];
+}
+
+export async function migrateDataUrlSounds(sounds: SoundEntry[]): Promise<number> {
+	let migrated = 0;
+	for (const sound of sounds) {
+		const paths = dataPaths(sound);
+		if (paths.length === 0) continue;
+
 		try {
-			const res = await fetch(sound.path);
-			const blob = await res.blob();
-			await saveSoundBlob(sound.name, blob);
-			sound.path = "idb://" + sound.name;
-		} catch (e) {
-			console.warn("Failed to migrate sound", sound.name, e);
+			let ok = true;
+			for (const path of paths) {
+				const blob = await (await fetch(path)).blob();
+				await saveSoundBlob(sound.name, blob);
+				if (!(await getSoundBlob(sound.name))) ok = false;
+			}
+			if (!ok) throw new Error("The sound could not be read back from IndexedDB");
+
+			if (sound.path) sound.path = "idb://" + sound.name;
+			if (sound.paths) sound.paths = ["idb://" + sound.name];
+			migrated++;
+		} catch (error) {
+			console.warn("[notificationSound] Failed to migrate sound", sound.name, error);
 		}
 	}
+	return migrated;
 }

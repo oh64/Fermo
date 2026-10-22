@@ -1,4 +1,6 @@
 import type {NotificationSoundConfig} from "../notificationSound.js";
+import {getUserInfos} from "./userInfos.js";
+import {readStorageJson, writeStorageJson} from "./json.js";
 
 // Async in order to account for maybe some day Spacebar supporting account data...
 export const enum AnimateTristateValue {
@@ -48,11 +50,11 @@ export class UserPreferences {
 }
 
 export async function getPreferences(): Promise<UserPreferences> {
-	return new UserPreferences(JSON.parse(localStorage.getItem("userPreferences") || "{}"));
+	return new UserPreferences(readStorageJson<Partial<UserPreferences>>("userPreferences", {}));
 }
 
 export async function setPreferences(prefs: UserPreferences): Promise<void> {
-	localStorage.setItem("userPreferences", JSON.stringify(prefs));
+	writeStorageJson("userPreferences", prefs);
 }
 
 //region Migration from untyped storage
@@ -95,29 +97,20 @@ async function migrateOldPreferences(): Promise<void> {
 		mod = true;
 	}
 
-	const userinfosRaw = localStorage.getItem("userinfos");
-	if (userinfosRaw) {
-		try {
-			const userinfos = JSON.parse(userinfosRaw) as {
-				preferences?: {notisound?: string; volume?: number};
-			};
-			if (userinfos.preferences?.volume !== undefined && prefs.notificationVolume === 75) {
-				prefs.notificationVolume = userinfos.preferences.volume;
-				mod = true;
-			}
-			if (userinfos.preferences?.notisound !== undefined && prefs.notificationSound === "Default") {
-				const oldSound = userinfos.preferences.notisound;
-				prefs.notificationSound = oldSound === "custom" ? "Default" : "Default";
-				mod = true;
-			}
-		} catch {
-			// ignore malformed userinfos
-		}
+	const userinfos = getUserInfos();
+	if (userinfos.preferences?.volume !== undefined && prefs.notificationVolume === 75) {
+		prefs.notificationVolume = userinfos.preferences.volume;
+		mod = true;
+	}
+	if (userinfos.preferences?.notisound !== undefined && prefs.notificationSound === "Default") {
+		const oldSound = userinfos.preferences.notisound;
+		prefs.notificationSound = oldSound === "custom" ? "Default" : "Default";
+		mod = true;
 	}
 
 	if (mod) {
 		// TODO: proper saving and versioning and crap...
-		localStorage.setItem("userPreferences", JSON.stringify(prefs));
+		writeStorageJson("userPreferences", prefs);
 	}
 }
 

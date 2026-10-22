@@ -195,6 +195,12 @@
     "copymessageid": "Copier l'id du message",
     "copyrawtext": "Copier le texte brut",
     "createAccount": "Créer un compte",
+    "crashScreen": {
+        "title": "Fermo a rencontré un problème de façon répétée",
+        "detail": "Le client continue de se bloquer ($1). Un rechargement peut résoudre le problème.",
+        "reload": "Recharger",
+        "dismiss": "Continuer"
+    },
     "delete": "Supprimer",
     "deleteConfirm": "Êtes-vous sûr·e de vouloir supprimer ceci ?",
     "deleteConfirmPoll": "Êtes-vous sûr de vouloir clôturer le sondage avant la date prévue ?",
@@ -209,7 +215,8 @@
         "logGateway": "Journaliser les événements reçus par la passerelle (niveau de log : info)",
         "name": "Paramètres développeur",
         "reportSystem": "Activer le système de rapport expérimental",
-        "traces": "Affichage des traces :"
+        "traces": "Affichage des traces :",
+        "uiGallery": "Ouvrir la vitrine d'interface:"
     },
     "deviceManage": {
         "city": "Ville : $1",
@@ -620,6 +627,9 @@
         "soundFile": "Fichier audio :",
         "soundName": "Nom du son :",
         "soundNameTaken": "Un son avec ce nom existe déjà",
+        "removeBuiltinSound": "Seuls les sons personnalisés peuvent être supprimés",
+        "removeSound": "Supprimer le son sélectionné",
+        "soundStoreFailed": "Impossible d'enregistrer ce son, réessayez avec un autre fichier",
         "soundTooLarge": "Le son que vous avez essayé d'importer était trop volumineux, réessayez",
         "status": "Statut",
         "team:": "Équipe :",

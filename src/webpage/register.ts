@@ -1,5 +1,5 @@
 import {I18n} from "./i18n.js";
-import {adduser, Specialuser} from "./utils/utils.js";
+import {Specialuser, adduser, getInstanceUrls} from "./utils/utils.js";
 import {makeLogin} from "./login.js";
 import {MarkDown} from "./markdown.js";
 import {Dialog, FormError} from "./settings.js";
@@ -27,7 +27,7 @@ export async function makeRegister(
 		(res) => {
 			if ("token" in res && typeof res.token == "string") {
 				const u = adduser({
-					serverurls: JSON.parse(localStorage.getItem("instanceinfo") as string),
+					serverurls: getInstanceUrls(),
 					email: email.value,
 					token: res.token,
 				});
@@ -95,7 +95,11 @@ export async function makeRegister(
 	form.addHTMLArea(a);
 }
 async function tosLogic(box: HTMLElement) {
-	const instanceInfo = JSON.parse(localStorage.getItem("instanceinfo") ?? "{}");
+	const instanceInfo = getInstanceUrls();
+	if (!instanceInfo?.api) {
+		console.warn("[register] No instance stored");
+		return;
+	}
 	const apiurl = new URL(instanceInfo.api);
 	const urlstr = apiurl.toString();
 	const response = await fetch(urlstr + (urlstr.endsWith("/") ? "" : "/") + "ping");

@@ -20,6 +20,7 @@ import {
 } from "./jsontypes.js";
 import {Emoji} from "./emoji.js";
 import {isMobileLayout, mobile} from "./utils/utils.js";
+import {readStorageJson} from "./utils/storage/json.js";
 import {I18n} from "./i18n.js";
 import {Hover} from "./hover.js";
 import {Dialog} from "./settings.js";
@@ -1318,9 +1319,10 @@ class Message extends SnowFlake {
 					if (
 						!appId ||
 						!(
-							JSON.parse(localStorage.getItem("botConfigs_" + new URL(this.info.api).host) || "{}")[
-								appId
-							] & 1
+							readStorageJson<Record<string, number>>(
+								"botConfigs_" + new URL(this.info.api).host,
+								{},
+							)[appId] & 1
 						)
 					) {
 						const username = document.createElement("span");

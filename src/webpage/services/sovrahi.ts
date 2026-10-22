@@ -1,6 +1,11 @@
 import {I18n} from "../i18n.js";
 import {Dialog} from "../settings.js";
 import {getLocalSettings} from "../utils/storage/localSettings.js";
+import {
+	readTranslationCache,
+	writeTranslationCache,
+	type CachedTranslation,
+} from "../utils/storage/translationCache.js";
 import {solveCapChallenge} from "./cap.js";
 
 const AUTH_REALM = "https://auth.sovrahi.com/realms/so";
@@ -10,7 +15,6 @@ const TRANSLATE_ENDPOINT = "https://translate.sovrahi.com/translate";
 const CLIENT_ID = "fermo";
 
 const AUTH_STORAGE_KEY = "sovrahiAuth";
-const TRANSLATION_CACHE_KEY = "sovrahiTranslationCache";
 const PKCE_VERIFIER_KEY = "sovrahiPkceVerifier";
 const AUTH_STATE_KEY = "sovrahiAuthState";
 const PENDING_TRANSLATE_KEY = "sovrahiPendingTranslateMessageId";
@@ -24,15 +28,6 @@ type StoredAuth = {
 	accessToken: string;
 	refreshToken?: string;
 	expiresAt: number;
-};
-
-type CachedTranslation = {
-	text: string;
-	sourceLang: string;
-	targetLang: string;
-	sourceText: string;
-	cachedAt: number;
-	hidden?: boolean;
 };
 
 type TranslateRequest = {
@@ -160,42 +155,6 @@ function writeAuth(auth: StoredAuth): void {
 
 function clearAuth(): void {
 	localStorage.removeItem(AUTH_STORAGE_KEY);
-}
-
-let translationCache: Record<string, CachedTranslation> | null = null;
-let translationCacheSave: ReturnType<typeof setTimeout> | undefined;
-
-function readTranslationCache(): Record<string, CachedTranslation> {
-	if (translationCache) return translationCache;
-	let loaded: Record<string, CachedTranslation> = {};
-	try {
-		const parsed = JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY) || "{}") as unknown;
-		if (parsed && typeof parsed === "object") {
-			loaded = parsed as Record<string, CachedTranslation>;
-		}
-	} catch {
-		loaded = {};
-	}
-	translationCache = loaded;
-	return loaded;
-}
-
-function persistTranslationCache(): void {
-	if (!translationCache) return;
-	try {
-		localStorage.setItem(TRANSLATION_CACHE_KEY, JSON.stringify(translationCache));
-	} catch (error) {
-		console.warn("Failed to persist translation cache", error);
-	}
-}
-
-function writeTranslationCache(cache: Record<string, CachedTranslation>): void {
-	translationCache = cache;
-	if (translationCacheSave) return;
-	translationCacheSave = setTimeout(() => {
-		translationCacheSave = undefined;
-		persistTranslationCache();
-	}, 500);
 }
 
 function cacheKey(messageId: string, targetLang: string): string {

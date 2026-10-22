@@ -38,6 +38,8 @@ import {Command} from "./interactions/commands.js";
 import {Tag} from "./tag.js";
 import {CDNParams} from "./utils/cdnParams.js";
 import {NotificationSoundManager} from "./utils/notificationSound.js";
+import {captureException} from "./utils/sentry.js";
+import {recordChannelLoad, recordMessageRender, traceSpan} from "./utils/perf.js";
 
 const FORUM_MESSAGE_PREVIEW_MAX_LENGTH = 200;
 
@@ -703,7 +705,7 @@ class Channel extends SnowFlake {
 				return undefined;
 			},
 			(id: string): HTMLElement => {
-				//await new Promise(_=>{setTimeout(_,Math.random()*10)})
+				const renderStarted = performance.now();
 				const message = this.messages.get(id);
 				try {
 					if (message) {
@@ -712,12 +714,17 @@ class Channel extends SnowFlake {
 							return html;
 						}
 						return message.buildhtml();
-					} else {
-						console.error(id + " not found");
 					}
-				} catch (e) {
-					console.error(e);
+				} catch (error) {
+					console.error("Failed to render message", id, error);
+					captureException(error, {phase: "render-message", messageId: id, channelId: this.id});
+					const fallback = document.createElement("div");
+					fallback.classList.add("messageFallback");
+					return fallback;
+				} finally {
+					recordMessageRender(performance.now() - renderStarted);
 				}
+				console.error(id + " not found");
 				return document.createElement("div");
 			},
 			async (id: string) => {
@@ -3265,6 +3272,7 @@ class Channel extends SnowFlake {
 	}
 	infinitefocus = false;
 	async tryfocusinfinate(id: string | void, flash = false) {
+		const loadStarted = performance.now();
 		const gid = ++Channel.genid;
 		if (typeof id === "string" && !this.messages.has(id)) await this.getmessage(id);
 		if (this.infinitefocus) return;
@@ -3295,6 +3303,7 @@ class Channel extends SnowFlake {
 			}
 			this.infinitefocus = false;
 			loading.classList.remove("loading");
+			recordChannelLoad(performance.now() - loadStarted);
 			return;
 		} else if (removetitle) {
 			removetitle.remove();
@@ -3303,7 +3312,9 @@ class Channel extends SnowFlake {
 			return;
 		}
 		Channel.clearScrollWrapLeaks();
-		const div = await this.infinite.getDiv(id, flash);
+		const div = await traceSpan("channel.load_messages", "ui.channel_load", () =>
+			this.infinite.getDiv(id, flash),
+		);
 		if (gid !== Channel.genid) {
 			return;
 		}
@@ -3320,6 +3331,7 @@ class Channel extends SnowFlake {
 		*/
 		await this.focus(id, flash);
 		loading.classList.remove("loading");
+		recordChannelLoad(performance.now() - loadStarted);
 		//this.infinite.focus(id.id,false);
 	}
 	private goBackIds(id: string, back: number, returnifnotexistant = true): string | undefined {

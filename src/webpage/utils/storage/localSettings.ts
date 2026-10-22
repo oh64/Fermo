@@ -1,3 +1,5 @@
+import {readStorageJson, writeStorageJson} from "./json.js";
+
 export const enum ServiceWorkerMode {
 	// Skips registering the service worker completely
 	Unregistered = "unregistered",
@@ -41,11 +43,11 @@ export class LocalSettings {
 }
 
 export function getLocalSettings(): LocalSettings {
-	return new LocalSettings(JSON.parse(localStorage.getItem("localSettings") || "{}"));
+	return new LocalSettings(readStorageJson<Partial<LocalSettings>>("localSettings", {}));
 }
 
 export function setLocalSettings(settings: LocalSettings): void {
-	localStorage.setItem("localSettings", JSON.stringify(settings));
+	writeStorageJson("localSettings", settings);
 }
 
 //region Migration from untyped storage
@@ -68,7 +70,7 @@ function migrateOldSettings() {
 	}
 
 	if (mod) {
-		localStorage.setItem("localSettings", JSON.stringify(settings));
+		writeStorageJson("localSettings", settings);
 	}
 }
 

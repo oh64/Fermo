@@ -1,7 +1,8 @@
 import {Contextmenu} from "../contextmenu";
 import {I18n} from "../i18n.js";
 import {Localuser} from "../localuser.js";
-import {createImg, getBulkInfo, Specialuser} from "./utils.js";
+import {createImg, Specialuser} from "./utils.js";
+import {getUserInfos} from "./storage/userInfos.js";
 await I18n.done;
 const menu = new Contextmenu<Specialuser, void>("");
 menu.addButton(
@@ -78,7 +79,7 @@ export class AccountSwitcher {
 					if (await specialUser.logout()) {
 						userInfo.remove();
 						if (specialUser.uid === Localuser.users.currentuser) {
-							const info = getBulkInfo();
+							const info = getUserInfos();
 							if (Object.keys(info.users).length > 0) {
 								window.location.href = "/channels/@me";
 							} else {

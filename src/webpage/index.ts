@@ -33,6 +33,11 @@ import {
 } from "./services/translation.js";
 import {SovrahiService} from "./services/sovrahi.js";
 import type * as C from "./typeChecker/chekerIndex.js";
+import {registerGlobalErrorHandling} from "./utils/errorHandling.js";
+import {initPerfReporting, recordStartup, traceSpan} from "./utils/perf.js";
+
+registerGlobalErrorHandling();
+initPerfReporting();
 
 if (window.location.pathname === "/app") {
 	window.location.pathname = "/channels/@me";
@@ -117,7 +122,7 @@ if (window.location.pathname.startsWith("/channels")) {
 	const loaddesc = document.getElementById("load-desc") as HTMLSpanElement;
 	try {
 		const current = sessionStorage.getItem("currentuser") || Localuser.users.currentuser;
-		if (!Localuser.users.users[current]) {
+		if (!current || !Localuser.users.users[current]) {
 			thisUser = new Localuser(await new Promise<Specialuser>((res) => makeLogin(true, "", res)));
 		} else {
 			thisUser = new Localuser(Localuser.users.users[current]);
@@ -146,12 +151,13 @@ if (window.location.pathname.startsWith("/channels")) {
 				sendOpenpanelAnalytics("app_loaded", {
 					startup_ms: Math.round(performance.now() - startupStarted),
 				});
+				recordStartup("gateway", performance.now() - startupStarted);
 				showChangelogPopup();
 				if (templateID) {
 					thisUser.passTemplateID(templateID);
 				}
 				console.warn("huh");
-				await thisUser.init();
+				await traceSpan("startup.initial_channel", "ui.load", () => thisUser.init());
 				if (pendingTranslateMessageId && thisUser.focusChannel) {
 					const message = await thisUser.focusChannel.getmessage(pendingTranslateMessageId);
 					if (message) {
@@ -163,6 +169,7 @@ if (window.location.pathname.startsWith("/channels")) {
 					startup_ms: Math.round(performance.now() - startupStarted),
 					route: window.location.pathname.startsWith("/channels") ? "channel" : "home",
 				});
+				recordStartup("ready", performance.now() - startupStarted);
 				console.log("done loading");
 			} catch (e) {
 				console.error(e);

@@ -1,3 +1,5 @@
+import {readStorageJson, writeStorageJson} from "./json.js";
+
 export class DeveloperSettings {
 	gatewayLogging: boolean = false;
 	gatewayCompression: boolean = true;
@@ -13,11 +15,13 @@ export class DeveloperSettings {
 }
 
 export function getDeveloperSettings(): DeveloperSettings {
-	return new DeveloperSettings(JSON.parse(localStorage.getItem("developerSettings") || "{}"));
+	return new DeveloperSettings(
+		readStorageJson<Partial<DeveloperSettings>>("developerSettings", {}),
+	);
 }
 
 export function setDeveloperSettings(settings: DeveloperSettings): void {
-	localStorage.setItem("developerSettings", JSON.stringify(settings));
+	writeStorageJson("developerSettings", settings);
 }
 
 //region Migration from untyped storage

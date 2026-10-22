@@ -9,11 +9,11 @@ import {
 	getViewportHeight,
 	installPGet,
 	SW,
-	getBulkInfo,
 	setTheme,
 	Specialuser,
 	debounce,
 } from "./utils/utils.js";
+import {getUserInfos, setUserInfos, updateUserInfos} from "./utils/storage/userInfos.js";
 import {
 	channeljson,
 	expSessionJson,
@@ -77,7 +77,9 @@ import {
 	sendOpenpanelAnalytics,
 	sendOpenpanelAnalyticsModeChange,
 } from "./utils/openpanel.js";
-import {initSentry, setSentryUser} from "./utils/sentry.js";
+import {initSentry, setSentryUser, captureException} from "./utils/sentry.js";
+import {recordGatewayRtt, recordGatewayDisconnect} from "./utils/perf.js";
+import {openUiGallery} from "./devGallery.js";
 import {PromiseLock} from "./utils/promiseLock.js";
 import {CDNParams} from "./utils/cdnParams.js";
 import {parseHttpUrl, randomBase32} from "./utils/safety.js";
@@ -331,7 +333,7 @@ class Localuser {
 		thisUser = new Localuser(specialUser);
 		Localuser.users.currentuser = specialUser.uid;
 		sessionStorage.setItem("currentuser", specialUser.uid);
-		localStorage.setItem("userinfos", JSON.stringify(Localuser.users));
+		setUserInfos(Localuser.users);
 
 		thisUser.initwebsocket().then(async () => {
 			const loaddesc = document.getElementById("load-desc") as HTMLElement;
@@ -751,6 +753,7 @@ class Localuser {
 						} catch (e) {
 							if (!(e instanceof SyntaxError)) {
 								console.error(e);
+								captureException(e, {phase: "gateway-decompress"});
 							}
 						}
 					}
@@ -799,6 +802,7 @@ class Localuser {
 					}
 				} catch (e) {
 					console.error(e);
+					captureException(e, {phase: "gateway-message"});
 				} finally {
 					res();
 				}
@@ -808,6 +812,7 @@ class Localuser {
 		ws.addEventListener("close", async (event) => {
 			this.ws = undefined;
 			console.log("WebSocket closed with code " + event.code);
+			recordGatewayDisconnect();
 			sendOpenpanelAnalytics("ws_disconnected", {code: event.code});
 			if (
 				(event.code > 1000 && event.code < 1016 && this.errorBackoff === 0) ||
@@ -1311,8 +1316,13 @@ class Localuser {
 			if (!this.ws) return;
 			console.log("heartbeat down");
 			this.heartbeat_interval = temp.d.heartbeat_interval;
+			this.lastHeartbeatSent = Date.now();
 			this.sendWS(JSON.stringify({op: 1, d: this.lastSequence}));
 		} else if (temp.op === 11) {
+			if (this.lastHeartbeatSent) {
+				recordGatewayRtt(Date.now() - this.lastHeartbeatSent);
+				this.lastHeartbeatSent = 0;
+			}
 			setTimeout((_: any) => {
 				if (!this.ws) return;
 				const reasons = this.generateReasons();
@@ -1542,6 +1552,7 @@ class Localuser {
 	}
 
 	heartbeat_interval: number = 0;
+	lastHeartbeatSent: number = 0;
 	updateChannel(json: channeljson): void {
 		const guild = this.guildids.get(json.guild_id || "@me");
 		if (guild) {
@@ -3308,6 +3319,20 @@ class Localuser {
 					const sounds = NotificationSoundManager.getAvailableSounds(prefs);
 					await NotificationSoundManager.play(sounds[index], prefs.notificationVolume);
 				});
+				const syncSoundSelect = () => {
+					soundNames = getSoundNames();
+					selectedIndex = Math.max(0, soundNames.indexOf(prefs.notificationSound));
+					const selectEl = select.select?.deref();
+					if (!selectEl) return;
+					selectEl.innerHTML = "";
+					for (const name of soundNames) {
+						const opt = document.createElement("option");
+						opt.textContent = name;
+						selectEl.append(opt);
+					}
+					selectEl.selectedIndex = selectedIndex;
+					select.index = selectedIndex;
+				};
 				const volumeInput = document.createElement("input");
 				volumeInput.type = "range";
 				volumeInput.value = prefs.notificationVolume + "";
@@ -3375,29 +3400,38 @@ class Localuser {
 							});
 							prefs.notificationSound = trimmedName;
 							await setPreferences(prefs);
-							soundNames = getSoundNames();
-							selectedIndex = soundNames.indexOf(trimmedName);
-							const selectEl = select.select?.deref();
-							if (selectEl) {
-								selectEl.innerHTML = "";
-								for (const name of soundNames) {
-									const opt = document.createElement("option");
-									opt.textContent = name;
-									selectEl.append(opt);
-								}
-								selectEl.selectedIndex = selectedIndex;
-								select.index = selectedIndex;
-							}
+							syncSoundSelect();
 							void NotificationSoundManager.playFromPreferences(prefs);
 							d.hide();
-						} catch {
-							alert(I18n.localuser.soundTooLarge());
+						} catch (error) {
+							console.error("[notificationSound] Could not store the sound", error);
+							alert(
+								sectionLabel(
+									"localuser.soundStoreFailed",
+									"Could not store this sound, please try again with another file",
+								),
+							);
 						}
 					});
 					const center = d.show();
 					const fileEl = center.querySelector('input[type="file"]') as HTMLInputElement | null;
 					if (fileEl) fileEl.accept = ".mp3,.ogg,.webm,audio/*";
 				});
+				tas.addButtonInput(
+					"",
+					sectionLabel("localuser.removeSound", "Remove the selected sound"),
+					async () => {
+						const name = getSoundNames()[select.index ?? selectedIndex];
+						if (!prefs.customNotificationSounds.some((sound) => sound.name === name)) {
+							alert(
+								sectionLabel("localuser.removeBuiltinSound", "Only custom sounds can be removed"),
+							);
+							return;
+						}
+						await NotificationSoundManager.removeCustomSound(prefs, name);
+						syncSoundSelect();
+					},
+				);
 			}
 
 			{
@@ -4346,19 +4380,26 @@ class Localuser {
 				SW.traceInit();
 			};
 
+			devSettings.addButtonInput("", I18n.devSettings.uiGallery(), () => {
+				openUiGallery(this);
+			});
+
 			devSettings.addButtonInput("", I18n.devSettings.clearWellKnowns(), async () => {
-				const currentUserInfos = JSON.parse(localStorage.getItem("userinfos")!);
-				await Promise.all(
-					Object.keys(currentUserInfos.users).map(async (user) => {
-						const key =
-							currentUserInfos.users[user].serverurls.value ??
-							currentUserInfos.users[user].serverurls.wellknown ??
-							currentUserInfos.users[user].serverurls.api;
-						currentUserInfos.users[user].serverurls = await getapiurls(key);
-						console.log(key, currentUserInfos.users[user].serverurls);
-						localStorage.setItem("userinfos", JSON.stringify(currentUserInfos));
+				const users = getUserInfos().users;
+				const freshUrls = await Promise.all(
+					Object.keys(users).map(async (uid) => {
+						const serverurls = users[uid].serverurls;
+						const key = serverurls.value ?? serverurls.wellknown ?? serverurls.api;
+						const fresh = await getapiurls(key);
+						console.log(key, fresh);
+						return [uid, fresh] as const;
 					}),
 				);
+				updateUserInfos((info) => {
+					for (const [uid, serverurls] of freshUrls) {
+						info.users[uid].serverurls = serverurls;
+					}
+				});
 
 				localStorage.removeItem("instanceinfo");
 				await SW.postMessage({
@@ -6160,16 +6201,17 @@ class Localuser {
 		}
 	}
 	async pingEndpoint() {
-		const userInfo = getBulkInfo();
-		if (!userInfo.instances) userInfo.instances = {};
 		const wellknown = this.info.wellknown;
-		if (!userInfo.instances[wellknown]) {
+		let instance = getUserInfos().instances?.[wellknown];
+		if (!instance) {
 			const pingRes = await fetch(this.info.api + "/ping");
-			const pingJSON = await pingRes.json();
-			userInfo.instances[wellknown] = pingJSON;
-			localStorage.setItem("userinfos", JSON.stringify(userInfo));
+			instance = await pingRes.json();
+			updateUserInfos((info) => {
+				info.instances ??= {};
+				info.instances[wellknown] = instance;
+			});
 		}
-		this.instancePing = userInfo.instances[wellknown].instance;
+		this.instancePing = instance.instance;
 
 		this.pageTitle("Loading...");
 	}

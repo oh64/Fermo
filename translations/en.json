@@ -232,6 +232,12 @@
 	"copymessageid": "Copy message id",
 	"copyrawtext": "Copy raw text",
 	"createAccount": "Create Account",
+	"crashScreen": {
+		"title": "Fermo ran into a repeated problem",
+		"detail": "The client keeps getting stuck ($1). Reloading the page may fix the issue.",
+		"reload": "Reload",
+		"dismiss": "Continue"
+	},
 	"delete": "Delete",
 	"deleteConfirm": "Are you sure you want to delete this?",
 	"deleteConfirmPoll": "Are you sure you want to end the poll early?",
@@ -246,7 +252,8 @@
 		"reportSystem": "Enable experimental reporting system:",
 		"logGateway": "Log received gateway events (log level info):",
 		"name": "Developer settings",
-		"traces": "Expose traces:"
+		"traces": "Expose traces:",
+		"uiGallery": "Open the UI showcase:"
 	},
 	"deviceManage": {
 		"city": "City: $1",
@@ -552,6 +559,8 @@
 		"soundFile": "Audio file:",
 		"soundName": "Sound name:",
 		"soundNameTaken": "A sound with this name already exists",
+		"removeBuiltinSound": "Only custom sounds can be removed",
+		"removeSound": "Remove the selected sound",
 		"customStatusWarn": "Spacebar does not support custom status being displayed at this time so while it'll accept the status, it will not do anything with it",
 		"deleteAccount": "Account deletion",
 		"deleteAccountButton": "Delete account",
@@ -589,6 +598,7 @@
 		"setUp2faInstruction": "Copy this secret into your TOTP (time-based one time password) app to generate your 2FA login codes",
 		"settings": "Settings",
 		"sillyDeleteConfirmPhrase": "I'm sure yes, now delete",
+		"soundStoreFailed": "Could not store this sound, please try again with another file",
 		"soundTooLarge": "The sound you tried to upload was too large, try again",
 		"status": "Status",
 		"openpanelTitle": "OpenPanel",

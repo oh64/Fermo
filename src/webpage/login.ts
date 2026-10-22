@@ -1,4 +1,4 @@
-import {InstanceInfo, adduser, Specialuser} from "./utils/utils.js";
+import {InstanceInfo, Specialuser, adduser, getInstanceUrls} from "./utils/utils.js";
 import {I18n} from "./i18n.js";
 import {Dialog, Form, FormError} from "./settings.js";
 import {makeRegister} from "./register.js";
@@ -82,7 +82,7 @@ export async function makeLogin(
 		(res) => {
 			if ("token" in res && typeof res.token == "string") {
 				const u = adduser({
-					serverurls: JSON.parse(localStorage.getItem("instanceinfo") as string),
+					serverurls: getInstanceUrls(),
 					email: email.value,
 					token: res.token,
 				});
