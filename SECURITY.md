@@ -2,12 +2,8 @@
 
 ## Supported Versions
 
-Currently, I only support the most up to date version of Fermo client, there are no stable releases, but this is planned for in the future
-
-| Version | Supported          |
-| ------- | ------------------ |
-| main    | :white_check_mark: |
+Fermo is waiting for its first release, please report any issues you find (or that are still) in the latest available commit.
 
 ## Reporting a Vulnerability
 
-If there's an issue please disclose it responsibly to me, or here on Forgejo privately.
+If there's an issue please disclose it responsibly to me, or by mail at `contact@oh64.moe`.
