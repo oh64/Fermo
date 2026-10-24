@@ -1,7 +1,7 @@
-import type {Channel} from "../channel.js";
+import type {Channel} from "../app/channel.js";
 import {I18n} from "../i18n.js";
-import {MarkDown} from "../markdown.js";
-import {Dialog} from "../settings.js";
+import {MarkDown} from "../app/markdown.js";
+import {Dialog} from "../app/settings.js";
 import {getPreferences, setPreferences} from "../utils/storage/userPreferences.js";
 import {
 	hasTranslatableContent,

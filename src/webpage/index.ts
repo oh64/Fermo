@@ -1,30 +1,30 @@
-import {Localuser} from "./localuser.js";
-import {Contextmenu} from "./contextmenu.js";
+import {Localuser} from "./app/localuser.js";
+import {Contextmenu} from "./components/contextmenu.js";
 import {getViewportHeight, isMobileLayout, mobile, Specialuser} from "./utils/utils.js";
 import {setTheme} from "./utils/utils.js";
-import {MarkDown} from "./markdown.js";
-import {Message} from "./message.js";
-import {File} from "./file.js";
+import {MarkDown} from "./app/markdown.js";
+import {Message} from "./app/message.js";
+import {File} from "./app/file.js";
 import {I18n} from "./i18n.js";
 import "./utils/pollyfills.js";
-import {makeLogin} from "./login.js";
-import {Hover} from "./hover.js";
-import "./templatePage.js";
-import "./more.js";
-import "./recover.js";
-import "./home.js";
-import "./invite.js";
+import {makeLogin} from "./pages/login.js";
+import {Hover} from "./components/hover.js";
+import "./pages/templatePage.js";
+import "./pages/more.js";
+import "./pages/recover.js";
+import "./pages/home.js";
+import "./pages/invite.js";
 import "./oauth2/auth.js";
 if (window.location.pathname.startsWith("/audio")) {
 	await import("./audio/page.js");
 }
-import "./404.js";
-import {Channel} from "./channel.js";
-import {Guild} from "./guild.js";
+import "./pages/404.js";
+import {Channel} from "./app/channel.js";
+import {Guild} from "./app/guild.js";
 import {initOpenpanel, sendOpenpanelAnalytics} from "./utils/openpanel.js";
 import {getLocalSettings, OpenPanelAnalyticsMode} from "./utils/storage/localSettings.js";
 import {initSentry} from "./utils/sentry.js";
-import {showChangelogPopup} from "./changelog.js";
+import {showChangelogPopup} from "./pages/changelog.js";
 import {AutoTranslationService} from "./services/autoTranslation.js";
 import {
 	setTranslationLang,

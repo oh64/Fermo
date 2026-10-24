@@ -1,5 +1,5 @@
-import type {Channel} from "../channel.js";
-import {Message} from "../message.js";
+import type {Channel} from "../app/channel.js";
+import {Message} from "../app/message.js";
 import {
 	ensureTranslationLangConfigured,
 	getTranslationLang,

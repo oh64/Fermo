@@ -1,6 +1,6 @@
-import {Contextmenu} from "../contextmenu";
+import {Contextmenu} from "../components/contextmenu";
 import {I18n} from "../i18n.js";
-import {Localuser} from "../localuser.js";
+import {Localuser} from "../app/localuser.js";
 import {createImg, Specialuser} from "./utils.js";
 import {getUserInfos} from "./storage/userInfos.js";
 await I18n.done;

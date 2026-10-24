@@ -17,7 +17,7 @@ If there are any issues please report them either here, or to me dirrectly on sp
 
 ## How host Fermo
 
-[Click here](./HOSTING.md)
+[Click here](./docs/HOSTING.md)
 
 
 ## Why Fermo Is Not Just a Soft Fork

@@ -1,7 +1,7 @@
 import {I18n} from "../i18n.js";
 import {findJoinableAccounts} from "../utils/instanceJoin.js";
 import type {Specialuser} from "../utils/utils.js";
-import {Permissions} from "../permissions.js";
+import {Permissions} from "../ui/permissions.js";
 type botjsonfetch = {
 	guilds: {
 		id: string;

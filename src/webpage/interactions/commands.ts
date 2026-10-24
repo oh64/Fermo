@@ -1,9 +1,9 @@
-import {Channel} from "../channel.js";
-import {Guild} from "../guild.js";
+import {Channel} from "../app/channel.js";
+import {Guild} from "../app/guild.js";
 import {I18n} from "../i18n.js";
-import {commandJson, commandOptionJson} from "../jsontypes.js";
-import {Localuser} from "../localuser.js";
-import {SnowFlake} from "../snowflake.js";
+import {commandJson, commandOptionJson} from "../ui/jsontypes.js";
+import {Localuser} from "../app/localuser.js";
+import {SnowFlake} from "../ui/snowflake.js";
 import {removeAni} from "../utils/utils.js";
 function focusInput(html: HTMLElement) {
 	const input = html.getElementsByTagName("input")[0];

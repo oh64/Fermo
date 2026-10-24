@@ -1,4 +1,4 @@
-import {Channel} from "../channel.js";
+import {Channel} from "../app/channel.js";
 import {I18n} from "../i18n.js";
 import {
 	actionRow,
@@ -12,11 +12,11 @@ import {
 	seperator,
 	textDisp,
 	thumbnail,
-} from "../jsontypes.js";
-import {MarkDown} from "../markdown";
-import {Message} from "../message.js";
+} from "../ui/jsontypes.js";
+import {MarkDown} from "../app/markdown";
+import {Message} from "../app/message.js";
 import {FancySelect} from "../utils/fancySelect.js";
-import {File} from "../file.js";
+import {File} from "../app/file.js";
 
 abstract class compObj {
 	abstract owner: Components;

@@ -13,11 +13,10 @@ const SECURITY_HEADERS = `/*
 `;
 
 function generateLangs() {
-	const translationsDir = resolve(__dirname, "translations");
-	const outputDir = resolve(__dirname, "src/webpage/translations");
+	const translationsDir = resolve(__dirname, "src/webpage/translations");
 
-	if (!existsSync(outputDir)) {
-		mkdirSync(outputDir, {recursive: true});
+	if (!existsSync(translationsDir)) {
+		mkdirSync(translationsDir, {recursive: true});
 	}
 
 	const langs = {};
@@ -26,11 +25,10 @@ function generateLangs() {
 	for (const file of files) {
 		const content = JSON.parse(readFileSync(resolve(translationsDir, file), "utf-8"));
 		langs[file] = content.readableName;
-		writeFileSync(resolve(outputDir, file), JSON.stringify(content, null, 2));
 	}
 
 	writeFileSync(
-		resolve(outputDir, "langs.js"),
+		resolve(translationsDir, "langs.js"),
 		`export const langs = ${JSON.stringify(langs, null, 2)};`,
 	);
 }

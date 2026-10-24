@@ -162,7 +162,7 @@ function transForm(inobj: translation, path: string = "") {
 	return obj;
 }
 
-import jsonType from "./../../translations/en.json";
+import jsonType from "./translations/en.json";
 import {getPreferences, setPreferences} from "./utils/storage/userPreferences";
 type beforeType = typeof jsonType;
 

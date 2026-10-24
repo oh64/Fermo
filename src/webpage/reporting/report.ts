@@ -1,10 +1,10 @@
-import {Guild} from "../guild.js";
+import {Guild} from "../app/guild.js";
 import {I18n} from "../i18n.js";
-import {Localuser} from "../localuser.js";
-import {MarkDown} from "../markdown.js";
-import {Member} from "../member.js";
-import {Message} from "../message.js";
-import {User} from "../user.js";
+import {Localuser} from "../app/localuser.js";
+import {MarkDown} from "../app/markdown.js";
+import {Member} from "../app/member.js";
+import {Message} from "../app/message.js";
+import {User} from "../app/user.js";
 import {removeAni} from "../utils/utils.js";
 import {parseLinkUrl} from "../utils/safety.js";
 import {

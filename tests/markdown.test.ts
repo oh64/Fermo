@@ -1,11 +1,11 @@
 import {describe, it, expect, beforeAll, afterAll, vi} from "vitest";
-import type {MarkDown as MarkDownType} from "../src/webpage/markdown.js";
+import type {MarkDown as MarkDownType} from "../src/webpage/app/markdown.js";
 
-vi.mock("../src/webpage/localuser.js", () => ({Localuser: class {}}));
-vi.mock("../src/webpage/channel.js", () => ({Channel: class {}}));
-vi.mock("../src/webpage/emoji.js", () => ({Emoji: class {}}));
-vi.mock("../src/webpage/settings.js", () => ({Dialog: class {}}));
-vi.mock("../src/webpage/contextmenu.js", () => ({
+vi.mock("../src/webpage/app/localuser.js", () => ({Localuser: class {}}));
+vi.mock("../src/webpage/app/channel.js", () => ({Channel: class {}}));
+vi.mock("../src/webpage/app/emoji.js", () => ({Emoji: class {}}));
+vi.mock("../src/webpage/app/settings.js", () => ({Dialog: class {}}));
+vi.mock("../src/webpage/components/contextmenu.js", () => ({
 	Contextmenu: class {
 		addButton() {
 			return this;
@@ -35,7 +35,7 @@ type ParsedLink = {
 };
 
 beforeAll(async () => {
-	({MarkDown} = await import("../src/webpage/markdown.js"));
+	({MarkDown} = await import("../src/webpage/app/markdown.js"));
 });
 
 afterAll(() => {

@@ -1,5 +1,5 @@
 import {I18n} from "../i18n.js";
-import {Dialog} from "../settings.js";
+import {Dialog} from "../app/settings.js";
 import {fix} from "./cssMagic.js";
 import {messageFrom, messageTo} from "./serviceType.js";
 import {isLoopback, trimTrailingSlashes} from "./netUtils";
@@ -8,7 +8,7 @@ import {getPreferences} from "./storage/userPreferences";
 import {getDeveloperSettings} from "./storage/devSettings";
 import {getUserInfos, setUserInfos, updateUserInfos} from "./storage/userInfos.js";
 import {readStorageJson} from "./storage/json.js";
-import {MarkDown} from "../markdown.js";
+import {MarkDown} from "../app/markdown.js";
 
 fix();
 const apiDoms = new Set<string>();

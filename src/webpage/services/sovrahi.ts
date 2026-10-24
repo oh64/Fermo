@@ -1,5 +1,5 @@
 import {I18n} from "../i18n.js";
-import {Dialog} from "../settings.js";
+import {Dialog} from "../app/settings.js";
 import {getLocalSettings} from "../utils/storage/localSettings.js";
 import {
 	readTranslationCache,
