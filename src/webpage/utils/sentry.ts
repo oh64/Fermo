@@ -47,7 +47,12 @@ export async function initSentry(): Promise<void> {
 	});
 
 	if (tracesSampleRate > 0) {
-		Sentry.addIntegration(Sentry.browserTracingIntegration());
+		Sentry.addIntegration(
+			Sentry.browserTracingIntegration({
+				instrumentPageLoad: false,
+				instrumentNavigation: false,
+			}),
+		);
 	}
 
 	Sentry.setContext("fermo_perf", JSON.parse(JSON.stringify(getPerfSnapshot())));
