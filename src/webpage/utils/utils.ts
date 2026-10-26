@@ -984,7 +984,7 @@ export class SW {
 		SW.worker?.postMessage({data: mode, code: "setMode"});
 	}
 
-	static init() {
+	static async init() {
 		if (SW.initialized) {
 			SW.deliverMode(getLocalSettings().serviceWorkerMode);
 			return;
@@ -992,24 +992,36 @@ export class SW {
 		SW.initialized = true;
 		SW.deliverMode(getLocalSettings().serviceWorkerMode);
 		const port = new MessageChannel();
-		SW.worker?.postMessage(
-			{
-				code: "port",
-				port: port.port2,
-			},
-			[port.port2],
-		);
 		this.port = port.port1;
 		this.port.onmessage = (e) => {
 			this.handleMessage(e.data);
 		};
+		navigator.serviceWorker.addEventListener("message", (e) => {
+			this.handleMessage(e.data);
+		});
+
+		const worker =
+			SW.worker ??
+			(await Promise.race([
+				navigator.serviceWorker.ready.then((r) => r.active ?? r.waiting ?? r.installing),
+				new Promise<ServiceWorker | null>((res) => setTimeout(() => res(null), 5000)),
+			]));
+		if (worker) {
+			SW.worker = worker;
+			worker.postMessage({code: "port", port: port.port2}, [port.port2]);
+		} else {
+			console.warn("[SW] no active worker; updates are offline");
+		}
+
 		window.addEventListener("beforeunload", () => {
 			this.postMessage({code: "close"});
 			port.port1.close();
 		});
 		this.postMessage({code: "ping"});
 		this.postMessage({code: "isDev", dev: getDeveloperSettings().cacheSourceMaps});
-		this.postMessage({code: "CheckUpdate"});
+		if (!this.sendToWorker({code: "CheckUpdate"})) {
+			void this.postMessage({code: "CheckUpdate"});
+		}
 		this.captureEvent("updates", (update, stop) => {
 			this.needsUpdate ||= update.updates;
 			if (update.updates) {
@@ -1030,11 +1042,25 @@ export class SW {
 	static needsUpdate = false;
 	static async postMessage(message: messageTo) {
 		if (!("serviceWorker" in navigator)) return;
+		const deadline = Date.now() + 10000;
 		while (!this.port) {
+			if (Date.now() > deadline) {
+				console.warn("[SW] dropping message, no port after 10s:", message.code);
+				return;
+			}
 			await new Promise((res) => setTimeout(res, 100));
 		}
 		this.port.postMessage(message);
 	}
+
+	static sendToWorker(message: messageTo): boolean {
+		const target =
+			navigator.serviceWorker.controller ?? SW.registration?.active ?? SW.worker;
+		if (!target) return false;
+		target.postMessage(message);
+		return true;
+	}
+
 	static eventListeners = new Map<
 		messageFrom["code"],
 		Set<(y: messageFrom, remove: () => void) => void>
@@ -1105,19 +1131,47 @@ export class SW {
 	}
 	static async checkUpdates(): Promise<boolean> {
 		if (this.needsUpdate) return true;
-		return new Promise((res) => {
+		return new Promise<boolean>((res) => {
+			let settled = false;
+			const timer = setTimeout(() => {
+				if (settled) return;
+				settled = true;
+				console.warn("[SW] CheckUpdate: no reply from the worker within 5s", {
+					port: Boolean(this.port),
+					worker: Boolean(this.worker),
+					registration: Boolean(this.registration),
+					controller: Boolean(navigator.serviceWorker?.controller),
+				});
+				res(false);
+			}, 5000);
 			this.captureEvent("updates", (update, remove) => {
-				remove;
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				remove();
 				res(update.updates);
 			});
-			this.postMessage({code: "CheckUpdate"});
+			if (!this.sendToWorker({code: "CheckUpdate"})) {
+				void this.postMessage({code: "CheckUpdate"});
+			}
 		});
 	}
 	static async start() {
 		if (!("serviceWorker" in navigator)) return;
 
-		// If it's registered, it handles CDN caching regardless of settings.
-		if (getLocalSettings().serviceWorkerMode == ServiceWorkerMode.Unregistered) return;
+		if (import.meta.env.DEV) {
+			console.info(
+				"[SW] not registered in dev :D Use a production build.",
+			);
+			return;
+		}
+
+		if (getLocalSettings().serviceWorkerMode == ServiceWorkerMode.Unregistered) {
+			console.info(
+				"[SW] not registering, serviceWorkerMode is 'unregistered' in localSettings",
+			);
+			return;
+		}
 		await this.register();
 	}
 

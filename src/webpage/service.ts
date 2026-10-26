@@ -6,7 +6,7 @@ async function deleteoldcache() {
 }
 type files = {[key: string]: string | files};
 async function getAllFiles() {
-	const files = await fetch(new URL("./files.json", import.meta.url).href, {cache: "no-store"});
+	const files = await fetch(new URL("./files.json", self.location.href).href, {cache: "no-store"});
 	const json: files = await files.json();
 	return json;
 }
@@ -110,8 +110,11 @@ async function putInCache(request: URL | string, response: Response) {
 }
 
 let lastcache: string | undefined;
-self.addEventListener("activate", async () => {
+self.addEventListener("activate", (event) => {
 	console.log("Service Worker activated");
+	(event as ExtendableEvent).waitUntil(
+		(self as unknown as ServiceWorkerGlobalScope).clients.claim(),
+	);
 	checkCache();
 });
 async function tryToClose() {
@@ -126,6 +129,13 @@ function sendAll(message: messageFrom) {
 	for (const port of ports) {
 		port.postMessage(message);
 	}
+	void (self as unknown as ServiceWorkerGlobalScope).clients
+		.matchAll({type: "window", includeUncontrolled: true})
+		.then((clients) => {
+			for (const client of clients) {
+				client.postMessage(message);
+			}
+		});
 }
 async function checkCache(): Promise<boolean> {
 	if (checkedrecently) {
@@ -157,11 +167,21 @@ async function checkCache(): Promise<boolean> {
 
 		if (lastcache === text) return false;
 
-		if (ports.size === 0) return false;
+		const reachableClients = await (
+			self as unknown as ServiceWorkerGlobalScope
+		).clients.matchAll({
+			type: "window",
+			includeUncontrolled: true,
+		});
+		if (ports.size === 0 && reachableClients.length === 0) return false;
 
 		deleteoldcache();
 		if (usesCache(enabled)) {
-			await downloadAllFiles();
+			try {
+				await downloadAllFiles();
+			} catch (error) {
+				console.error("[SW] could not pre-warm the cache:", error);
+			}
 		}
 		putInCache("/getupdates", data);
 		lastcache = text;
@@ -403,6 +423,7 @@ function listenToPort(port: MessagePort) {
 				break;
 			}
 			case "CheckUpdate": {
+				console.log("[SW] CheckUpdate received");
 				checkedrecently = false;
 				if (!(await checkCache())) {
 					sendMessage({
@@ -462,8 +483,23 @@ self.addEventListener("message", (message) => {
 		case "clearCdnCache":
 			caches.delete("cdn");
 			break;
+		case "CheckUpdate": {
+			console.log("[SW] CheckUpdate received");
+			const event = message as unknown as ExtendableMessageEvent;
+			event.waitUntil(
+				(async () => {
+					checkedrecently = false;
+					const update = await checkCache();
+					if (!update) {
+						event.source?.postMessage({code: "updates", updates: false});
+					}
+				})(),
+			);
+			break;
+		}
 		case "port": {
 			const port = data.port as MessagePort;
+			console.log("[SW] received message port");
 			ports.add(port);
 			listenToPort(port);
 		}

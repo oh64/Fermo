@@ -2,6 +2,8 @@ declare const __FERMO_VERSION__: string;
 declare const __FERMO_RELEASE__: string;
 
 interface ImportMetaEnv {
+	readonly DEV: boolean;
+	readonly PROD: boolean;
 	readonly FORCELOCALINSTANCE?: string;
 	readonly VITE_OP_CLIENT_ID?: string;
 	readonly VITE_OP_API_URL?: string;
