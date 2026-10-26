@@ -1,12 +1,12 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {deleteIdb} from "../src/webpage/utils/storage/idb.js";
+import {deleteIdb} from "../src/utils/storage/idb.js";
 import {
 	deleteSound,
 	getSoundBlob,
 	listSoundKeys,
 	migrateDataUrlSounds,
 	saveSoundBlob,
-} from "../src/webpage/utils/storage/notificationSoundStorage.js";
+} from "../src/utils/storage/notificationSoundStorage.js";
 import {installFakeIndexedDb, type FakeIndexedDb} from "./helpers/fakeIndexedDb.js";
 
 const DB_NAME = "FermoNotificationSounds";

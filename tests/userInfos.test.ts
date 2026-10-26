@@ -3,7 +3,7 @@ import {
 	getUserInfos,
 	setUserInfos,
 	updateUserInfos,
-} from "../src/webpage/utils/storage/userInfos.js";
+} from "../src/utils/storage/userInfos.js";
 
 const KEY = "userinfos";
 

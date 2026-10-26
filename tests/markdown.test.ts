@@ -1,11 +1,11 @@
 import {describe, it, expect, beforeAll, afterAll, vi} from "vitest";
-import type {MarkDown as MarkDownType} from "../src/webpage/app/markdown.js";
+import type {MarkDown as MarkDownType} from "../src/app/markdown.js";
 
-vi.mock("../src/webpage/app/localuser.js", () => ({Localuser: class {}}));
-vi.mock("../src/webpage/app/channel.js", () => ({Channel: class {}}));
-vi.mock("../src/webpage/app/emoji.js", () => ({Emoji: class {}}));
-vi.mock("../src/webpage/app/settings.js", () => ({Dialog: class {}}));
-vi.mock("../src/webpage/components/contextmenu.js", () => ({
+vi.mock("../src/app/localuser.js", () => ({Localuser: class {}}));
+vi.mock("../src/app/channel.js", () => ({Channel: class {}}));
+vi.mock("../src/app/emoji.js", () => ({Emoji: class {}}));
+vi.mock("../src/app/settings.js", () => ({Dialog: class {}}));
+vi.mock("../src/components/contextmenu.js", () => ({
 	Contextmenu: class {
 		addButton() {
 			return this;
@@ -14,7 +14,7 @@ vi.mock("../src/webpage/components/contextmenu.js", () => ({
 		bindContextmenu() {}
 	},
 }));
-vi.mock("../src/webpage/i18n.js", () => ({
+vi.mock("../src/i18n.js", () => ({
 	I18n: new Proxy(
 		{},
 		{
@@ -35,7 +35,7 @@ type ParsedLink = {
 };
 
 beforeAll(async () => {
-	({MarkDown} = await import("../src/webpage/app/markdown.js"));
+	({MarkDown} = await import("../src/app/markdown.js"));
 });
 
 afterAll(() => {

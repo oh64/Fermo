@@ -205,7 +205,7 @@ Runtime variables (`PORT`, `HOST`) are only used by the [Node server](#hosting-w
 
 By default, Fermo fetches its instance list from the [Spacebar Explorer](https://git.sovrahi.com/oh64/spacebar-explorer) instance list.
 
-To use a local list instead, edit `src/webpage/public/instances.json`. Each entry must contain a `name`, an `icon` URL, and an instance `url`; the file can contain any number of entries:
+To use a local list instead, edit `src/public/instances.json`. Each entry must contain a `name`, an `icon` URL, and an instance `url`; the file can contain any number of entries:
 
 ```json
 [

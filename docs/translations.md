@@ -1,6 +1,6 @@
 # Translations
 
-The translations are stored in `/src/webpage/translations` in this format below.
+The translations are stored in `/src/translations` in this format below.
 
 ```json
 {

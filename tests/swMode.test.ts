@@ -1,5 +1,5 @@
 import {describe, it, expect} from "vitest";
-import {serveFromNetwork, shouldStoreResponse, usesCache} from "../src/webpage/utils/swMode.js";
+import {serveFromNetwork, shouldStoreResponse, usesCache} from "../src/worker/swMode.js";
 
 const PASS_THROUGH_MODES = ["disabled", "unregistered", "false", "", "unknown", "nonsense"];
 

@@ -1,5 +1,5 @@
 import {describe, it, expect, vi} from "vitest";
-import {readStorageJson, writeStorageJson} from "../src/webpage/utils/storage/json.js";
+import {readStorageJson, writeStorageJson} from "../src/utils/storage/json.js";
 
 describe("readStorageJson / writeStorageJson", () => {
 	it("roundtrips values", () => {

@@ -1,5 +1,5 @@
 import {describe, it, expect} from "vitest";
-import {SnowFlake} from "../src/webpage/ui/snowflake.js";
+import {SnowFlake} from "../src/ui/snowflake.js";
 
 describe("SnowFlake", () => {
 	it("roundtrips Date -> id -> unix time", () => {

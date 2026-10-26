@@ -6,7 +6,7 @@ import {
 	idbGetAllKeys,
 	idbSet,
 	openIdb,
-} from "../src/webpage/utils/storage/idb.js";
+} from "../src/utils/storage/idb.js";
 import {installFakeIndexedDb, type FakeIndexedDb} from "./helpers/fakeIndexedDb.js";
 
 const DB_NAME = "TestDb";

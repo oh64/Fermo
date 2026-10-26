@@ -1,7 +1,7 @@
 import {I18n} from "../i18n.js";
 import {Dialog} from "../app/settings.js";
 import {fix} from "./cssMagic.js";
-import {messageFrom, messageTo} from "./serviceType.js";
+import {messageFrom, messageTo} from "../worker/serviceType.js";
 import {isLoopback, trimTrailingSlashes} from "./netUtils";
 import {getLocalSettings, ServiceWorkerMode, setLocalSettings} from "./storage/localSettings";
 import {getPreferences} from "./storage/userPreferences";
@@ -313,7 +313,7 @@ class Directory {
 	}
 	initWorker() {
 		if (this.writeWorker) return this.writeWorker;
-		this.writeWorker = new Worker("/utils/dirrWorker.js");
+		this.writeWorker = new Worker("/worker/dirrWorker.js");
 		this.writeWorker.onmessage = (event) => {
 			const res = this.wMap.get(event.data[0]);
 			this.wMap.delete(event.data[0]);

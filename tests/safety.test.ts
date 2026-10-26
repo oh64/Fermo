@@ -5,7 +5,7 @@ import {
 	parseLinkUrl,
 	isHttpUrl,
 	originMatches,
-} from "../src/webpage/utils/safety.js";
+} from "../src/utils/safety.js";
 
 class Fixture {
 	name = "field";

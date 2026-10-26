@@ -1,5 +1,5 @@
-import {messageFrom, messageTo} from "./utils/serviceType";
-import {serveFromNetwork, shouldStoreResponse, usesCache} from "./utils/swMode";
+import {messageFrom, messageTo} from "./serviceType";
+import {serveFromNetwork, shouldStoreResponse, usesCache} from "./swMode";
 
 async function deleteoldcache() {
 	await caches.delete("cache");

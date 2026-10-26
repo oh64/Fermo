@@ -17,7 +17,7 @@ const SECURITY_HEADERS = `/*
 `;
 
 function generateLangs() {
-	const translationsDir = resolve(ROOT, "src/webpage/translations");
+	const translationsDir = resolve(ROOT, "src/translations");
 
 	if (!existsSync(translationsDir)) {
 		mkdirSync(translationsDir, {recursive: true});
@@ -91,7 +91,7 @@ function patchStylesheetCacheBusting(distDir, version) {
 
 function generateBuildFiles() {
 	const distDir = resolve(ROOT, "dist/webpage");
-	const srcDir = resolve(ROOT, "src/webpage");
+	const srcDir = resolve(ROOT, "src");
 	const revision = getBuildVersion();
 	writeFileSync(resolve(distDir, "getupdates"), revision);
 	patchStylesheetCacheBusting(distDir, revision);
@@ -152,7 +152,7 @@ const buildPlugin = () => ({
 });
 
 export default defineConfig({
-	root: resolve(ROOT, "src/webpage"),
+	root: resolve(ROOT, "src"),
 	envPrefix: ["VITE_", "FORCELOCALINSTANCE"],
 
 	build: {
@@ -161,21 +161,25 @@ export default defineConfig({
 		emptyOutDir: true,
 		rollupOptions: {
 			input: {
-				main: resolve(ROOT, "src/webpage/index.html"),
-				app: resolve(ROOT, "src/webpage/app.html"),
-				login: resolve(ROOT, "src/webpage/login.html"),
-				register: resolve(ROOT, "src/webpage/register.html"),
-				invite: resolve(ROOT, "src/webpage/invite.html"),
-				reset: resolve(ROOT, "src/webpage/reset.html"),
-				template: resolve(ROOT, "src/webpage/template.html"),
-				404: resolve(ROOT, "src/webpage/404.html"),
-				"oauth2/authorize": resolve(ROOT, "src/webpage/oauth2/authorize.html"),
-				"audio/index": resolve(ROOT, "src/webpage/audio/index.html"),
-				service: resolve(ROOT, "src/webpage/service.ts"),
+				main: resolve(ROOT, "src/index.html"),
+				app: resolve(ROOT, "src/app.html"),
+				login: resolve(ROOT, "src/login.html"),
+				register: resolve(ROOT, "src/register.html"),
+				invite: resolve(ROOT, "src/invite.html"),
+				reset: resolve(ROOT, "src/reset.html"),
+				template: resolve(ROOT, "src/template.html"),
+				404: resolve(ROOT, "src/404.html"),
+				"oauth2/authorize": resolve(ROOT, "src/oauth2/authorize.html"),
+				"audio/index": resolve(ROOT, "src/audio/index.html"),
+				service: resolve(ROOT, "src/worker/service.ts"),
+				dirrWorker: resolve(ROOT, "src/worker/dirrWorker.ts"),
 			},
 			output: {
-				entryFileNames: (chunk) =>
-					chunk.name === "service" ? "service.js" : "assets/[name]-[hash].js",
+				entryFileNames: (chunk) => {
+					if (chunk.name === "service") return "service.js";
+					if (chunk.name === "dirrWorker") return "worker/dirrWorker.js";
+					return "assets/[name]-[hash].js";
+				},
 				manualChunks(id) {
 					if (id.includes("node_modules/@sentry")) return "sentry";
 					if (id.includes("node_modules/@openpanel")) return "openpanel";
@@ -188,7 +192,7 @@ export default defineConfig({
 
 	resolve: {
 		alias: {
-			"@": resolve(ROOT, "src/webpage"),
+			"@": resolve(ROOT, "src"),
 		},
 	},
 
