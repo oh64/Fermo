@@ -1,4 +1,5 @@
 import {messageFrom, messageTo} from "./utils/serviceType";
+import {serveFromNetwork, shouldStoreResponse, usesCache} from "./utils/swMode";
 
 async function deleteoldcache() {
 	await caches.delete("cache");
@@ -29,7 +30,7 @@ async function downloadAllFiles() {
 
 	const json = await getAllFiles();
 
-	cachePath("", json);
+	void cachePath("", json).catch((error) => console.error(error));
 }
 let swStorage = {} as Record<string, number>;
 async function swStorageGet() {
@@ -108,62 +109,73 @@ async function putInCache(request: URL | string, response: Response) {
 	}
 }
 
-let lastcache: string;
+let lastcache: string | undefined;
 self.addEventListener("activate", async () => {
 	console.log("Service Worker activated");
 	checkCache();
 });
 async function tryToClose() {
 	const portArr = [...ports];
-	if (portArr.length) {
-		for (let i = 1; i < portArr.length; i++) {
-			portArr[i].postMessage({code: "closing"});
-		}
-		portArr[0].postMessage({code: "close"});
-	} else {
-		throw new Error("No Fermo clients connected?");
+	if (!portArr.length) return;
+	for (let i = 1; i < portArr.length; i++) {
+		portArr[i].postMessage({code: "closing"});
 	}
+	portArr[0].postMessage({code: "close"});
 }
 function sendAll(message: messageFrom) {
 	for (const port of ports) {
 		port.postMessage(message);
 	}
 }
-async function checkCache() {
+async function checkCache(): Promise<boolean> {
 	if (checkedrecently) {
 		return false;
 	}
-	const cache = await caches.open("cache");
-	const promise = await cache.match("/getupdates");
-	if (promise) {
-		lastcache = await promise.text();
-	}
-	console.log(lastcache);
-	return fetch("/getupdates", {cache: "no-store"}).then(async (data) => {
-		setTimeout(
-			(_: any) => {
-				checkedrecently = false;
-			},
-			1000 * 60 * 30,
-		);
+	checkedrecently = true;
+	setTimeout(
+		(_: any) => {
+			checkedrecently = false;
+		},
+		1000 * 60 * 30,
+	);
+	try {
+		const cache = await caches.open("cache");
+		const stored = await cache.match("/getupdates");
+		if (stored) {
+			lastcache = await stored.text();
+		}
+		const data = await fetch("/getupdates", {cache: "no-store"});
 		if (!data.ok) return false;
 		const text = await data.clone().text();
 		console.log(text, lastcache);
-		if (lastcache !== text) {
-			deleteoldcache();
+
+		if (lastcache === undefined && !stored) {
 			putInCache("/getupdates", data);
-			await downloadAllFiles();
-			tryToClose();
-			checkedrecently = true;
-			sendAll({
-				code: "updates",
-				updates: true,
-			});
-			return true;
+			lastcache = text;
+			return false;
 		}
-		checkedrecently = true;
+
+		if (lastcache === text) return false;
+
+		if (ports.size === 0) return false;
+
+		deleteoldcache();
+		if (usesCache(enabled)) {
+			await downloadAllFiles();
+		}
+		putInCache("/getupdates", data);
+		lastcache = text;
+		tryToClose();
+		sendAll({
+			code: "updates",
+			updates: true,
+		});
+		return true;
+	} catch (error) {
+		console.error(error);
+		checkedrecently = false;
 		return false;
-	});
+	}
 }
 var checkedrecently = false;
 
@@ -173,6 +185,36 @@ function samedomain(url: string | URL) {
 
 let enabled = "false";
 let offline = false;
+let offlineSince = 0;
+
+const OFFLINE_PROBE_MS = 30_000;
+
+function isOffline(): boolean {
+	if (!offline) return false;
+	if (Date.now() - offlineSince >= OFFLINE_PROBE_MS) {
+		offline = false;
+		offlineSince = 0;
+		return false;
+	}
+	return true;
+}
+
+function markOffline(): void {
+	if (offline) return;
+	offline = true;
+	offlineSince = Date.now();
+}
+
+function registerFailure(): void {
+	fails++;
+	if (fails > 5) markOffline();
+}
+
+function registerSuccess(): void {
+	fails = 0;
+	offline = false;
+	offlineSince = 0;
+}
 function toPathNoDefault(url: string) {
 	const Url = new URL(url);
 	let html: string | undefined = undefined;
@@ -203,17 +245,29 @@ function cacheLookupKey(req: Request): string {
 let fails = 0;
 async function getfile(req: Request): Promise<Response> {
 	checkCache();
-	if (!samedomain(req.url) || enabled === "false" || (enabled === "offlineOnly" && !offline)) {
-		const response = await fetch(req.clone());
+	const offlineNow = isOffline();
+	if (!samedomain(req.url) || serveFromNetwork(enabled, offlineNow)) {
+		let response: Response;
+		try {
+			response = await fetch(req.clone());
+		} catch (error) {
+			if (samedomain(req.url)) {
+				registerFailure();
+				if (usesCache(enabled)) {
+					const cached = await caches.match(cacheLookupKey(req));
+					if (cached) return cached;
+				}
+			}
+			throw error;
+		}
 		if (samedomain(req.url)) {
-			if (enabled === "offlineOnly" && response.ok) {
+			if (shouldStoreResponse(enabled) && response.ok) {
 				putInCache(toPath(req.url), response.clone());
 			}
-			if (!response.ok) {
-				fails++;
-				if (fails > 5) {
-					offline = true;
-				}
+			if (response.ok) {
+				registerSuccess();
+			} else {
+				registerFailure();
 			}
 		}
 		return response;

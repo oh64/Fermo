@@ -33,7 +33,7 @@ export const OpenPanelAnalyticsModeValues = [
 ];
 
 export class LocalSettings {
-	serviceWorkerMode: ServiceWorkerMode = ServiceWorkerMode.Unregistered;
+	serviceWorkerMode: ServiceWorkerMode = ServiceWorkerMode.OfflineOnly;
 	openpanelEnabled: boolean = true;
 	externalFeaturesEnabled: boolean = true;
 	openpanelAnalyticsMode?: OpenPanelAnalyticsMode;

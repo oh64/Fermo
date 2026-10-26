@@ -976,10 +976,21 @@ export {checkInstance};
 
 export class SW {
 	static worker: undefined | ServiceWorker;
-	static registration: ServiceWorkerRegistration;
+	static registration: ServiceWorkerRegistration | undefined;
 	static port?: MessagePort;
+	static initialized = false;
+
+	static deliverMode(mode: ServiceWorkerMode) {
+		SW.worker?.postMessage({data: mode, code: "setMode"});
+	}
+
 	static init() {
-		SW.setMode(getLocalSettings().serviceWorkerMode);
+		if (SW.initialized) {
+			SW.deliverMode(getLocalSettings().serviceWorkerMode);
+			return;
+		}
+		SW.initialized = true;
+		SW.deliverMode(getLocalSettings().serviceWorkerMode);
 		const port = new MessageChannel();
 		SW.worker?.postMessage(
 			{
@@ -998,6 +1009,7 @@ export class SW {
 		});
 		this.postMessage({code: "ping"});
 		this.postMessage({code: "isDev", dev: getDeveloperSettings().cacheSourceMaps});
+		this.postMessage({code: "CheckUpdate"});
 		this.captureEvent("updates", (update, stop) => {
 			this.needsUpdate ||= update.updates;
 			if (update.updates) {
@@ -1106,6 +1118,10 @@ export class SW {
 
 		// If it's registered, it handles CDN caching regardless of settings.
 		if (getLocalSettings().serviceWorkerMode == ServiceWorkerMode.Unregistered) return;
+		await this.register();
+	}
+
+	static register(): Promise<void> {
 		return new Promise<void>((res) => {
 			navigator.serviceWorker
 				.register("/service.js", {
@@ -1145,12 +1161,31 @@ export class SW {
 		const localSettings = getLocalSettings();
 		localSettings.serviceWorkerMode = mode;
 		setLocalSettings(localSettings);
-		if (this.worker) {
-			this.worker.postMessage({data: mode, code: "setMode"});
+
+		if (mode === ServiceWorkerMode.Unregistered) {
+			this.deliverMode(mode);
+			if (this.registration) {
+				void this.registration
+					.unregister()
+					.then((r) => console.log("Service worker unregistered:", r));
+			}
+			this.registration = undefined;
+			this.worker = undefined;
+			return;
 		}
 
-		if (mode === ServiceWorkerMode.Unregistered)
-			this.registration.unregister().then((r) => console.log("Service worker unregistered:", r));
+		const worker =
+			this.worker ??
+			this.registration?.active ??
+			this.registration?.waiting ??
+			this.registration?.installing;
+		if (worker) {
+			this.worker = worker;
+			this.deliverMode(mode);
+			return;
+		}
+
+		void this.register();
 	}
 
 	static forceClear() {
