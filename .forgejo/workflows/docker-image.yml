@@ -65,4 +65,5 @@ jobs:
           /kaniko/executor \
             --context "git://${SERVER#*://}/${REPO}.git#refs/${KIND}/${REF_NAME}#${SHA}" \
             --dockerfile Dockerfile \
+            --build-arg "SHA=$SHA" \
             $DEST

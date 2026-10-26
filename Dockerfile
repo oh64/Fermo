@@ -9,6 +9,7 @@ RUN npm ci
 COPY . .
 
 ARG FORCELOCALINSTANCE
+ARG SHA
 
 RUN npm run build && npm prune --omit=dev
 

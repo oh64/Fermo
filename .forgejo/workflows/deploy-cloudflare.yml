@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "v*"
 
 jobs:
   check:
@@ -20,7 +22,7 @@ jobs:
 
   deploy:
     needs: check
-    if: forgejo.ref == 'refs/heads/main'
+    if: forgejo.ref == 'refs/heads/main' || forgejo.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -55,7 +57,7 @@ jobs:
             --url "${{ vars.GLITCHTIP_URL }}" \
             --org "${{ vars.GLITCHTIP_ORG }}" \
             --project "${{ vars.GLITCHTIP_PROJECT }}" \
-            --release "${{ vars.VER || github.sha }}"
+            --release "$(node scripts/release-version.mjs)"
 
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.GLITCHTIP_API_TOKEN }}

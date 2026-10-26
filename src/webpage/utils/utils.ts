@@ -1134,6 +1134,10 @@ export class SW {
 						});
 						res();
 					}
+				})
+				.catch((error) => {
+					console.warn("Service worker registration failed:", error);
+					res();
 				});
 		});
 	}

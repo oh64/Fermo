@@ -7,24 +7,6 @@ const environment = import.meta.env.VITE_SENTRY_ENVIRONMENT as string | undefine
 const tracesSampleRate = Number(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? "0");
 
 let initialized = false;
-let versionPromise: Promise<string> | null = null;
-
-function loadFermoVersion(): Promise<string> {
-	if (versionPromise) return versionPromise;
-	versionPromise = fetch("/getupdates", {cache: "no-store"})
-		.then(async (response) => {
-			let version = "dev";
-			if (response.ok) {
-				const text = (await response.text()).trim();
-				if (text && !text.toLowerCase().startsWith("<!doctype html") && !text.includes("<html")) {
-					version = text;
-				}
-			}
-			return version;
-		})
-		.catch(() => "dev");
-	return versionPromise;
-}
 
 export async function initSentry(): Promise<void> {
 	if (initialized) return;
@@ -33,14 +15,12 @@ export async function initSentry(): Promise<void> {
 		return;
 	}
 
-	const version = await loadFermoVersion();
-
 	Sentry.init({
 		dsn,
 		tunnel,
 		environment: environment || "production",
 		tracesSampleRate,
-		release: version,
+		release: __FERMO_RELEASE__,
 		integrations: (defaultIntegrations) => {
 			return defaultIntegrations.filter((i) => i.name !== "BrowserSession");
 		},

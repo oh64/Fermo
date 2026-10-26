@@ -1,7 +1,9 @@
 import {defineConfig} from "vite";
 import {resolve} from "path";
 import {readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, statSync} from "fs";
-import {execSync} from "child_process";
+import {getVersionInfo} from "./scripts/release-version.mjs";
+
+const {version: FERMO_VERSION, release: FERMO_RELEASE} = getVersionInfo();
 
 const SECURITY_HEADERS = `/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://js.hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://*.hcaptcha.com https://newassets.hcaptcha.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'
@@ -34,13 +36,7 @@ function generateLangs() {
 }
 
 function getBuildVersion() {
-	const ver = process.env.VER;
-	if (ver) return ver.trim();
-	try {
-		return execSync("git rev-parse HEAD", {encoding: "utf-8"}).trim();
-	} catch {
-		return "dev";
-	}
+	return FERMO_RELEASE;
 }
 
 function listFilesRecursive(dir) {
@@ -173,8 +169,11 @@ export default defineConfig({
 				404: resolve(__dirname, "src/webpage/404.html"),
 				"oauth2/authorize": resolve(__dirname, "src/webpage/oauth2/authorize.html"),
 				"audio/index": resolve(__dirname, "src/webpage/audio/index.html"),
+				service: resolve(__dirname, "src/webpage/service.ts"),
 			},
 			output: {
+				entryFileNames: (chunk) =>
+					chunk.name === "service" ? "service.js" : "assets/[name]-[hash].js",
 				manualChunks(id) {
 					if (id.includes("node_modules/@sentry")) return "sentry";
 					if (id.includes("node_modules/@openpanel")) return "openpanel";
@@ -189,6 +188,11 @@ export default defineConfig({
 		alias: {
 			"@": resolve(__dirname, "src/webpage"),
 		},
+	},
+
+	define: {
+		__FERMO_VERSION__: JSON.stringify(FERMO_VERSION),
+		__FERMO_RELEASE__: JSON.stringify(FERMO_RELEASE),
 	},
 
 	preview: {

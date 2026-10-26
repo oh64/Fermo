@@ -6,7 +6,7 @@ const CHANGELOG_STORAGE_KEY = "fermoChangelogVersion";
 const CHANGELOG_IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)]+)\)/g;
 
 /* Increment this when updating CHANGELOG_CONTENT to show the popup again. */
-export const CHANGELOG_VERSION = 2;
+export const CHANGELOG_VERSION = 3;
 
 /**
  * Yo dev. here a smalli guidy
@@ -15,7 +15,14 @@ export const CHANGELOG_VERSION = 2;
  * - Public: ![Logo](/logo.svg)
  * - Bundled: ![Preview](./changelog/preview.png) -> place files in src/webpage/public/assets/changelog/
  */
-export const CHANGELOG_CONTENT = `# Fermooo update!
+export const CHANGELOG_CONTENT = `# Fermo 1.0.0
+
+Our first numbered release.
+
+## Updates now reach you
+Fermo can now pick up new versions in the background, so you get fixes without a manual refresh.
+
+# Fermooo update!
 
 # the translation system is more powerful than ever!
 ![translate2](./changelog/2-translate.webp)

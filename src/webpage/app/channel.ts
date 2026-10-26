@@ -43,10 +43,8 @@ import {recordChannelLoad, recordMessageRender, traceSpan} from "../utils/perf.j
 
 const FORUM_MESSAGE_PREVIEW_MAX_LENGTH = 200;
 
-async function createFermoNonce(): Promise<string> {
-	const Rev = await (await fetch("/getupdates")).text();
-	const shortRev = Rev.slice(0, 7);
-	return btoa(`fermo-${shortRev}|${Math.floor(Date.now() / 1000)}`);
+function createFermoNonce(): string {
+	return btoa(`fermo-${__FERMO_VERSION__}|${Math.floor(Date.now() / 1000)}`);
 }
 
 class Channel extends SnowFlake {
