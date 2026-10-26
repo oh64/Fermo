@@ -1,6 +1,7 @@
 import {I18n} from "../i18n.js";
 import {makeRegister} from "./register.js";
 import {instanceCatalogAssetBaseUrl, instanceCatalogFetch, mobile} from "../utils/utils.js";
+import {getUserInfos} from "../utils/storage/userInfos.js";
 import {NotificationSoundManager} from "../utils/notificationSound.js";
 
 type PingHistory = {
@@ -43,7 +44,19 @@ async function loadInstanceUptime(instanceId: string) {
 	return {all, week, day};
 }
 
-if (window.location.pathname === "/" || window.location.pathname.startsWith("/index")) {
+function isLandingPath() {
+	return window.location.pathname === "/" || window.location.pathname.startsWith("/index");
+}
+
+function hasLoggedInUser() {
+	const info = getUserInfos();
+	const current = sessionStorage.getItem("currentuser") || info.currentuser;
+	return !!current && !!info.users[current];
+}
+
+if (isLandingPath() && hasLoggedInUser()) {
+	window.location.replace("/channels/@me");
+} else if (isLandingPath()) {
 	console.log(mobile);
 	const serverbox = document.getElementById("instancebox") as HTMLDivElement;
 	const observer = new IntersectionObserver(

@@ -21,6 +21,16 @@
 				}
 			}
 		</style>
+		<script>
+			(function () {
+				try {
+					var info = JSON.parse(localStorage.getItem("userinfos") || "null");
+					if (!info || !info.users) return;
+					var current = sessionStorage.getItem("currentuser") || info.currentuser;
+					if (current && info.users[current]) window.location.replace("/channels/@me");
+				} catch (e) {}
+			})();
+		</script>
 	</head>
 
 	<body class="no-theme" style="overflow-y: scroll">

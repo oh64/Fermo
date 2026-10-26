@@ -5,6 +5,8 @@ import {getVersionInfo} from "./scripts/release-version.mjs";
 
 const {version: FERMO_VERSION, release: FERMO_RELEASE} = getVersionInfo();
 
+const ROOT = import.meta.dirname;
+
 const SECURITY_HEADERS = `/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://js.hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://*.hcaptcha.com https://newassets.hcaptcha.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'
   X-Content-Type-Options: nosniff
@@ -15,7 +17,7 @@ const SECURITY_HEADERS = `/*
 `;
 
 function generateLangs() {
-	const translationsDir = resolve(__dirname, "src/webpage/translations");
+	const translationsDir = resolve(ROOT, "src/webpage/translations");
 
 	if (!existsSync(translationsDir)) {
 		mkdirSync(translationsDir, {recursive: true});
@@ -88,8 +90,8 @@ function patchStylesheetCacheBusting(distDir, version) {
 }
 
 function generateBuildFiles() {
-	const distDir = resolve(__dirname, "dist/webpage");
-	const srcDir = resolve(__dirname, "src/webpage");
+	const distDir = resolve(ROOT, "dist/webpage");
+	const srcDir = resolve(ROOT, "src/webpage");
 	const revision = getBuildVersion();
 	writeFileSync(resolve(distDir, "getupdates"), revision);
 	patchStylesheetCacheBusting(distDir, revision);
@@ -150,26 +152,26 @@ const buildPlugin = () => ({
 });
 
 export default defineConfig({
-	root: resolve(__dirname, "src/webpage"),
+	root: resolve(ROOT, "src/webpage"),
 	envPrefix: ["VITE_", "FORCELOCALINSTANCE"],
 
 	build: {
 		sourcemap: "hidden",
-		outDir: resolve(__dirname, "dist/webpage"),
+		outDir: resolve(ROOT, "dist/webpage"),
 		emptyOutDir: true,
 		rollupOptions: {
 			input: {
-				main: resolve(__dirname, "src/webpage/index.html"),
-				app: resolve(__dirname, "src/webpage/app.html"),
-				login: resolve(__dirname, "src/webpage/login.html"),
-				register: resolve(__dirname, "src/webpage/register.html"),
-				invite: resolve(__dirname, "src/webpage/invite.html"),
-				reset: resolve(__dirname, "src/webpage/reset.html"),
-				template: resolve(__dirname, "src/webpage/template.html"),
-				404: resolve(__dirname, "src/webpage/404.html"),
-				"oauth2/authorize": resolve(__dirname, "src/webpage/oauth2/authorize.html"),
-				"audio/index": resolve(__dirname, "src/webpage/audio/index.html"),
-				service: resolve(__dirname, "src/webpage/service.ts"),
+				main: resolve(ROOT, "src/webpage/index.html"),
+				app: resolve(ROOT, "src/webpage/app.html"),
+				login: resolve(ROOT, "src/webpage/login.html"),
+				register: resolve(ROOT, "src/webpage/register.html"),
+				invite: resolve(ROOT, "src/webpage/invite.html"),
+				reset: resolve(ROOT, "src/webpage/reset.html"),
+				template: resolve(ROOT, "src/webpage/template.html"),
+				404: resolve(ROOT, "src/webpage/404.html"),
+				"oauth2/authorize": resolve(ROOT, "src/webpage/oauth2/authorize.html"),
+				"audio/index": resolve(ROOT, "src/webpage/audio/index.html"),
+				service: resolve(ROOT, "src/webpage/service.ts"),
 			},
 			output: {
 				entryFileNames: (chunk) =>
@@ -186,7 +188,7 @@ export default defineConfig({
 
 	resolve: {
 		alias: {
-			"@": resolve(__dirname, "src/webpage"),
+			"@": resolve(ROOT, "src/webpage"),
 		},
 	},
 
