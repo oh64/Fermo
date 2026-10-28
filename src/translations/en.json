@@ -155,6 +155,7 @@
 		"settings": "Settings",
 		"settingsFor": "Settings for $1",
 		"slowmode": "Slowmode:",
+		"splitView": "Open in split view",
 		"text": "Text",
 		"timedOutUntil": "Timed out until: $1",
 		"topic:": "Topic:",
@@ -995,6 +996,11 @@
 				"title": "Service Worker setting",
 				"unregistered": "Off (including media cache)"
 			}
+		},
+		"experiments": {
+			"title": "Experiments",
+			"description": "Features that are still being worked on. They can change or break without notice.",
+			"splitView": "EXPERIMENTAL split view"
 		}
 	},
 	"settingsCategories": {

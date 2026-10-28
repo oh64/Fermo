@@ -2041,14 +2041,16 @@ class Guild extends SnowFlake {
 		this.noChannel(addstate);
 	}
 	removePrevChannel() {
-		if (this.localuser.focusChannel) {
-			this.localuser.focusChannel.infinite.delete();
+		Channel.closeSplitColumn(this.localuser);
+		const replaced = this.localuser.focusChannel;
+		if (replaced) {
+			replaced.infinite.delete();
 		}
 		if (this !== this.localuser.focusGuild) {
 			this.loadGuild();
 		}
-		if (this.localuser.focusChannel && this.localuser.focusChannel.myhtml) {
-			this.localuser.focusChannel.myhtml.classList.remove("viewChannel");
+		if (replaced?.myhtml) {
+			replaced.myhtml.classList.remove("viewChannel");
 		}
 		this.prevchannel = undefined;
 		this.localuser.focusChannel = undefined;

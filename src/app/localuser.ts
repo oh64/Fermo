@@ -290,6 +290,8 @@ class Localuser {
 	}
 	focusChannel: Channel | undefined;
 	focusGuild: Guild | undefined;
+	splitChannel: Channel | undefined;
+	focusedPane: "main" | "split" = "main";
 	guildhtml: Map<string, HTMLDivElement> = new Map();
 	ws: WebSocket | undefined;
 	private wsQueue: string[] = [];
@@ -562,12 +564,18 @@ class Localuser {
 		}
 
 		this.status = this.ready.d.user_settings.status;
+		Channel.closeSplitColumn(this);
 		if (this.focusChannel) {
 			void this.focusChannel.infinite.delete();
+		}
+		if (this.splitChannel) {
+			void this.splitChannel.infinite.delete();
 		}
 		Channel.clearScrollWrapLeaks();
 		this.focusChannel = undefined;
 		this.focusGuild = undefined;
+		this.splitChannel = undefined;
+		this.focusedPane = "main";
 		this.guildhtml = new Map();
 		const members: {[key: string]: memberjson} = {};
 		if (ready.d.merged_members) {
@@ -1063,7 +1071,8 @@ class Localuser {
 					const guildy = this.guildids.get(temp.d.id);
 					if (guildy) {
 						this.guildids.delete(temp.d.id);
-						this.guilds.splice(this.guilds.indexOf(guildy), 1);
+						const index = this.guilds.indexOf(guildy);
+						if (index !== -1) this.guilds.splice(index, 1);
 						guildy.html.remove();
 						if (guildy === this.focusGuild) {
 							this.guildids.get("@me")?.loadGuild();
@@ -1081,6 +1090,7 @@ class Localuser {
 				}
 				case "GUILD_CREATE":
 					(async () => {
+						if (this.guildids.has(temp.d.id)) return;
 						const guildy = new Guild(temp.d, this, this.user);
 						this.guilds.push(guildy);
 						this.guildids.set(guildy.id, guildy);
@@ -4218,6 +4228,19 @@ class Localuser {
 			for (const thing of MarkDown.trustedDomains) {
 				createTrustedDomainRow(thing);
 			}
+		}
+
+		{
+			const experiments = settings.addButton(I18n.settings.experiments.title());
+			experiments.addMDText(new MarkDown(I18n.settings.experiments.description()));
+			experiments.addCheckboxInput(
+				I18n.settings.experiments.splitView(),
+				(checked) => {
+					localSettings.experimentalSplitView = checked;
+					setLocalSettings(localSettings);
+				},
+				{initState: localSettings.experimentalSplitView},
+			);
 		}
 
 		settings.addSection(

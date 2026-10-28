@@ -19,7 +19,7 @@ if (window.location.pathname.startsWith("/audio")) {
 	await import("./audio/page.js");
 }
 import "./pages/404.js";
-import {Channel} from "./app/channel.js";
+import {Channel, SPLIT_WIDTH_KEY} from "./app/channel.js";
 import {Guild} from "./app/guild.js";
 import {initOpenpanel, sendOpenpanelAnalytics} from "./utils/openpanel.js";
 import {getLocalSettings, OpenPanelAnalyticsMode} from "./utils/storage/localSettings.js";
@@ -936,6 +936,61 @@ if (window.location.pathname.startsWith("/channels")) {
 		e.stopImmediatePropagation();
 		thisUser.makeStickerBox(stickerTB.getBoundingClientRect());
 	};
+	const splitClose = document.getElementById("splitClose");
+	if (splitClose) {
+		splitClose.addEventListener("pointerdown", (event) => {
+			event.stopPropagation();
+		});
+		splitClose.onclick = () => {
+			Channel.closeSplitColumn(thisUser);
+		};
+	}
+
+	const splitHandle = document.getElementById("splitHandle");
+	const splitPane = document.getElementById("splitw");
+	const primaryPane = document.getElementById("channelw");
+	if (splitHandle && splitPane && primaryPane) {
+		let dragging = false;
+		let pointerId: number | null = null;
+		const updateWidth = (pageX: number) => {
+			const rect = primaryPane.getBoundingClientRect();
+			const width = Math.max(240, Math.min(pageX - rect.left, window.innerWidth - 240));
+			primaryPane.style.flex = `0 0 ${width}px`;
+			splitPane.style.flex = "1 1 0";
+			localStorage.setItem(SPLIT_WIDTH_KEY, `${width}`);
+		};
+		splitHandle.addEventListener("pointerdown", (event) => {
+			dragging = true;
+			pointerId = event.pointerId;
+			splitHandle.setPointerCapture(event.pointerId);
+			document.body.style.userSelect = "none";
+			document.body.style.cursor = "col-resize";
+			event.preventDefault();
+		});
+		document.addEventListener("pointermove", (event) => {
+			if (!dragging) return;
+			updateWidth(event.clientX);
+		});
+		document.addEventListener("pointerup", () => {
+			if (!dragging) return;
+			dragging = false;
+			if (pointerId !== null) {
+				splitHandle.releasePointerCapture(pointerId);
+				pointerId = null;
+			}
+			document.body.style.userSelect = "";
+			document.body.style.cursor = "";
+		});
+	}
+
+	const focusColumn = (pane: "main" | "split") => {
+		const target = thisUser.splitChannel ?? thisUser.focusChannel;
+		if (!target) return;
+		target.focusPane(pane);
+	};
+	primaryPane?.addEventListener("pointerdown", () => focusColumn("main"));
+	splitPane?.addEventListener("pointerdown", () => focusColumn("split"));
+
 	const updateIcon = document.getElementById("updateIcon");
 	if (updateIcon) {
 		new Hover(() => updateIcon.textContent || "").addEvent(updateIcon);

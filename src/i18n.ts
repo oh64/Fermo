@@ -97,10 +97,10 @@ class I18n {
 				switch (op.toUpperCase()) {
 					case "PLURAL": {
 						const numb = Number(first);
-						if (numb === 0) {
-							return strs[strs.length - 1];
+						if (!Number.isFinite(numb) || numb === 0) {
+							return strs[strs.length - 1] ?? "";
 						}
-						return strs[Math.min(strs.length - 1, numb - 1)];
+						return strs[Math.min(strs.length - 1, numb - 1)] ?? "";
 					}
 					case "GENDER": {
 						if (first === "male") {

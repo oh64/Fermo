@@ -8,6 +8,12 @@ import {CDNParams} from "../utils/cdnParams.js";
 import {getDeveloperSettings} from "../utils/storage/devSettings.js";
 import {createImg} from "../utils/utils.js";
 
+type DiscoveryGuild = guildjson["properties"] & {
+	approximate_member_count?: number;
+	approximate_presence_count?: number;
+	premium_subscription_count?: number;
+};
+
 export class Discovery {
 	owner: Direct;
 	get info() {
@@ -121,7 +127,7 @@ export class Discovery {
 				},
 			);
 
-			const json = (await res.json()) as {guilds: guildjson["properties"][]; total: number};
+			const json = (await res.json()) as {guilds: DiscoveryGuild[]; total: number};
 			console.log([...json.guilds], json.guilds);
 			guilds.textContent = "";
 
@@ -230,7 +236,7 @@ export class Discovery {
 			createImg(this.info.cdn + "/banners/" + guild.id + "/" + guild.banner + ".png?size=256")
 		);
 	}
-	async confirmJoin(guild: guildjson["properties"]) {
+	async confirmJoin(guild: DiscoveryGuild) {
 		return new Promise<boolean>((res) => {
 			const dio = new Dialog(I18n.guild.joinConfirm(guild.name));
 			const opt = dio.options;
@@ -251,7 +257,8 @@ export class Discovery {
 			}
 
 			opt.addHTMLArea(div);
-			opt.addText(I18n.guild.memberCount(guild.member_count + ""));
+			const members = guild.approximate_member_count ?? guild.member_count ?? 0;
+			opt.addText(I18n.guild.memberCount(members + ""));
 
 			if (guild.description) opt.addText(I18n.guild["description:"]() + "\n" + guild.description);
 
@@ -267,7 +274,7 @@ export class Discovery {
 			dio.show();
 		});
 	}
-	async join(guild: guildjson["properties"]) {
+	async join(guild: DiscoveryGuild) {
 		await fetch(this.info.api + "/guilds/" + guild.id + "/members/@me", {
 			method: "PUT",
 			headers: this.headers,
@@ -276,6 +283,9 @@ export class Discovery {
 		while (!guildObj) {
 			guildObj = this.localuser.guildids.get(guild.id);
 			await new Promise((res) => setTimeout(res, 100));
+		}
+		for (let i = 0; i < 40 && !guildObj.member; i++) {
+			await new Promise((res) => setTimeout(res, 50));
 		}
 		guildObj.loadGuild();
 		guildObj.loadChannel();

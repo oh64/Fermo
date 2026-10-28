@@ -37,6 +37,7 @@ export class LocalSettings {
 	openpanelEnabled: boolean = true;
 	externalFeaturesEnabled: boolean = true;
 	openpanelAnalyticsMode?: OpenPanelAnalyticsMode;
+	experimentalSplitView: boolean = false;
 	constructor(init?: Partial<LocalSettings>) {
 		Object.assign(this, init);
 	}

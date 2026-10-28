@@ -112,9 +112,16 @@
 				<div class="flexltr flexgrow">
 					<div class="flexttb flexgrow" id="voiceArea"></div>
 					<div class="flexttb flexgrow" id="chatArea">
-						<div id="channelw" class="flexltr" tabindex="-1">
-							<div id="scrollWrap"></div>
-							<div id="loadingdiv"></div>
+						<div id="channelPanes" class="channelPanes flexltr">
+							<div id="channelw" class="flexltr" tabindex="-1">
+								<div id="scrollWrap"></div>
+								<div id="loadingdiv"></div>
+							</div>
+							<div id="splitHandle" hidden></div>
+							<div id="splitw" class="splitw flexltr" hidden>
+								<span id="splitClose" class="svgicon svg-x" role="button" tabindex="0"></span>
+								<div id="splitScrollWrap"></div>
+							</div>
 						</div>
 						<div style="position: relative">
 							<div id="searchOptions" class="flexttb searchOptions"></div>

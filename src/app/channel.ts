@@ -40,8 +40,12 @@ import {CDNParams} from "../utils/cdnParams.js";
 import {NotificationSoundManager} from "../utils/notificationSound.js";
 import {captureException} from "../utils/sentry.js";
 import {recordChannelLoad, recordMessageRender, traceSpan} from "../utils/perf.js";
+import {getLocalSettings} from "../utils/storage/localSettings.js";
 
 const FORUM_MESSAGE_PREVIEW_MAX_LENGTH = 200;
+
+/** localStorage key for the primary column's width */
+export const SPLIT_WIDTH_KEY = "splitPanelWidth";
 
 function createFermoNonce(): string {
 	return btoa(`fermo-${__FERMO_VERSION__}|${Math.floor(Date.now() / 1000)}`);
@@ -99,6 +103,23 @@ class Channel extends SnowFlake {
 	allthewayup!: boolean;
 	static contextmenu = new Contextmenu<Channel, undefined>("channel menu");
 
+	static {
+		Channel.contextmenu.addButton(
+			() => I18n.channel.splitView(),
+			function () {
+				void this.openInSplit();
+			},
+			{
+				visible: function () {
+					if (!getLocalSettings().experimentalSplitView) return false;
+					return (
+						this !== this.localuser.splitChannel && this !== this.localuser.focusChannel
+					);
+				},
+			},
+		);
+	}
+
 	static clearScrollWrapLeaks() {
 		const messages = document.getElementById("scrollWrap");
 		if (!messages) return;
@@ -107,8 +128,117 @@ class Channel extends SnowFlake {
 		}
 	}
 
+	/** Is this channel currently rendered in a pane the user can see? */
+	isRenderedInView(): boolean {
+		return this === this.localuser.focusChannel || this === this.localuser.splitChannel;
+	}
+
+	private get rightColumnChannel(): Channel | undefined {
+		const lu = this.localuser;
+		return lu.focusedPane === "main" ? lu.splitChannel : lu.focusChannel;
+	}
+
+	/** Is this channel currently occupying the second column? */
+	isInSplitColumn(): boolean {
+		return Boolean(this.localuser.splitChannel) && this === this.rightColumnChannel;
+	}
+
+	private renderContainer(): HTMLDivElement | undefined {
+		if (!this.localuser.splitChannel) return undefined;
+		if (this !== this.rightColumnChannel) return undefined;
+		return (document.getElementById("splitScrollWrap") as HTMLDivElement | null) ?? undefined;
+	}
+
+	focusPane(target: "main" | "split"): void {
+		const lu = this.localuser;
+		if (!lu.splitChannel) return;
+		if (target === lu.focusedPane) return;
+		const previous = lu.focusChannel;
+		lu.focusChannel = lu.splitChannel;
+		lu.splitChannel = previous;
+		lu.focusedPane = target;
+
+		if (previous?.replyingto?.div) {
+			previous.replyingto.div.classList.remove("replying");
+		}
+		if (previous) previous.replyingto = null;
+
+		const focused = lu.focusChannel;
+		focused?.refreshHeader();
+		focused?.refreshComposer();
+		focused?.makereplybox();
+		focused?.placeSplitClose();
+
+		const typebox = document.getElementById("typebox") as HTMLDivElement | null;
+		if (typebox) typebox.focus();
+	}
+
+	private setViewChannel(active: boolean): void {
+		const elm = this.myhtml ?? (this.owner as Guild & {freindDiv?: HTMLDivElement}).freindDiv;
+		elm?.classList.toggle("viewChannel", active);
+	}
+
+	private placeSplitClose(): void {
+		const close = document.getElementById("splitClose");
+		if (!close) return;
+		const id = this.localuser.focusedPane === "split" ? "channelw" : "splitw";
+		const container = document.getElementById(id);
+		if (container) container.appendChild(close);
+	}
+
+	refreshComposer(): void {
+		const typebox = document.getElementById("typebox") as CustomHTMLDivElement | null;
+		if (!typebox) return;
+		typebox.style.setProperty("--channel-text", JSON.stringify(I18n.channel.typebox(this.name)));
+		if (typebox.markdown) typebox.markdown.owner = this;
+		this.applyComposerAccess();
+	}
+
+	private applyComposerAccess(): void {
+		const typebox = document.getElementById("typebox") as HTMLDivElement | null;
+		if (!typebox) return;
+		try {
+			typebox.contentEditable = this.canMessage ? "plaintext-only" : "false";
+		} catch {
+			typebox.contentEditable = this.canMessage ? "true" : "false";
+		}
+		const upload = document.getElementById("upload");
+		if (upload) upload.style.visibility = this.canMessage ? "visible" : "hidden";
+		const setDisplay = (id: string) => {
+			const elm = document.getElementById(id);
+			if (elm) elm.style.display = this.canMessage ? "block" : "none";
+		};
+		setDisplay("gifTB");
+		setDisplay("translateTB");
+		setDisplay("stickerTB");
+		setDisplay("emojiTB");
+		setDisplay("mobileSend");
+	}
+
+	refreshHeader(): void {
+		this.localuser.pageTitle(
+			this.guild_id === "@me" ? this.name : "#" + this.name,
+			this.guild.properties.name,
+		);
+		const channelTopic = document.getElementById("channelTopic") as HTMLSpanElement | null;
+		if (!channelTopic) return;
+		if (this.topic) {
+			channelTopic.innerHTML = "";
+			channelTopic.append(new MarkDown(this.topic, this).makeHTML());
+			channelTopic.removeAttribute("hidden");
+			channelTopic.onclick = () => {
+				const d = new Dialog(this.name);
+				d.options.addHTMLArea(new MarkDown(this.topic, this).makeHTML());
+				d.show();
+			};
+		} else {
+			channelTopic.setAttribute("hidden", "");
+			channelTopic.onclick = () => {};
+		}
+	}
+
 	isChatViewActive(): boolean {
-		if (this.localuser.focusChannel !== this) return false;
+		if (!this.isRenderedInView()) return false;
 		const div = this.infinite.div;
 		if (!div?.isConnected) return false;
 		if (mobile) {
@@ -1227,7 +1357,7 @@ class Channel extends SnowFlake {
 	}
 	owner_id?: string;
 	threadVis() {
-		return (this.member && !this.threadData?.archived) || this.localuser.focusChannel === this;
+		return (this.member && !this.threadData?.archived) || this.isRenderedInView();
 	}
 	async moveForDrag(x: number) {
 		const mainarea = document.getElementById("mainarea");
@@ -1610,6 +1740,7 @@ class Channel extends SnowFlake {
 		}
 	}
 	static genid: number = 0;
+	static splitGenid: number = 0;
 	nsfwPannel() {
 		(document.getElementById("typebox") as HTMLDivElement).contentEditable = "" + false;
 		(document.getElementById("upload") as HTMLElement).style.visibility = "hidden";
@@ -2731,6 +2862,10 @@ class Channel extends SnowFlake {
 				"viewChannel",
 			);
 		}
+		const lu = this.localuser;
+		if (this === lu.focusChannel || this === lu.splitChannel) {
+			Channel.closeSplitColumn(lu);
+		}
 		if (this.localuser.focusChannel) {
 			this.localuser.focusChannel.collectBox();
 		}
@@ -2841,21 +2976,21 @@ class Channel extends SnowFlake {
 			this.guild.loadGuild();
 		}
 
-		if (this.localuser.focusChannel && this.localuser.focusChannel.myhtml) {
-			this.localuser.focusChannel.myhtml.classList.remove("viewChannel");
+		const replaced = this.localuser.focusChannel;
+		if (replaced && replaced.myhtml) {
+			replaced.myhtml.classList.remove("viewChannel");
 		}
 		if (this.myhtml) {
 			this.myhtml.classList.add("viewChannel");
 		}
 		const id = ++Channel.genid;
 
-		if (this.localuser.focusChannel && this.localuser.focusChannel !== this) {
-			this.localuser.focusChannel.infinite.delete();
+		if (replaced && replaced !== this) {
+			replaced.infinite.delete();
 
-			if (this.localuser.focusChannel.isThread() && !this.localuser.focusChannel.member) {
-				const prev = this.localuser.focusChannel;
+			if (replaced.isThread() && !replaced.member) {
 				this.localuser.focusChannel = this;
-				prev.parent?.createguildHTML();
+				replaced.parent?.createguildHTML();
 			}
 		} else if (this.localuser.focusChannel === this && !aroundMessage && !this.isForum()) {
 			if (this.lastmessageid)
@@ -2895,33 +3030,7 @@ class Channel extends SnowFlake {
 		}
 		this.rendertyping();
 
-		try {
-			(document.getElementById("typebox") as HTMLDivElement).contentEditable = this.canMessage
-				? "plaintext-only"
-				: "false";
-		} catch {
-			(document.getElementById("typebox") as HTMLDivElement).contentEditable = this.canMessage
-				? "true"
-				: "false";
-		}
-		(document.getElementById("upload") as HTMLElement).style.visibility = this.canMessage
-			? "visible"
-			: "hidden";
-		(document.getElementById("gifTB") as HTMLElement).style.display = this.canMessage
-			? "block"
-			: "none";
-		(document.getElementById("translateTB") as HTMLElement).style.display = this.canMessage
-			? "block"
-			: "none";
-		(document.getElementById("stickerTB") as HTMLElement).style.display = this.canMessage
-			? "block"
-			: "none";
-		(document.getElementById("emojiTB") as HTMLElement).style.display = this.canMessage
-			? "block"
-			: "none";
-		(document.getElementById("mobileSend") as HTMLElement).style.display = this.canMessage
-			? "block"
-			: "none";
+		this.applyComposerAccess();
 		(document.getElementById("typediv") as HTMLElement).style.visibility = "visible";
 		if (!mobile) {
 			(document.getElementById("typebox") as HTMLDivElement).focus();
@@ -3269,19 +3378,21 @@ class Channel extends SnowFlake {
 		await this.tryfocusinfinate(id, !!id);
 	}
 	infinitefocus = false;
-	async tryfocusinfinate(id: string | void, flash = false) {
+	async tryfocusinfinate(id: string | void, flash = false, container?: HTMLDivElement) {
 		const loadStarted = performance.now();
-		const gid = ++Channel.genid;
+		const isSplit = Boolean(container);
+		const token = isSplit ? (Channel.splitGenid += 1) : (Channel.genid += 1);
+		const currentToken = () => (isSplit ? Channel.splitGenid : Channel.genid);
 		if (typeof id === "string" && !this.messages.has(id)) await this.getmessage(id);
 		if (this.infinitefocus) return;
 		this.infinitefocus = true;
-		const messages = document.getElementById("scrollWrap") as HTMLDivElement;
+		const messages = container ?? (document.getElementById("scrollWrap") as HTMLDivElement);
 		const messageContainers = Array.from(messages.getElementsByClassName("messagecontainer"));
 		for (const thing of messageContainers) {
 			thing.remove();
 		}
-		const loading = document.getElementById("loadingdiv") as HTMLDivElement;
-		const removetitle = document.getElementById("removetitle");
+		const loading = document.getElementById("loadingdiv") as HTMLDivElement | null;
+		const removetitle = messages.querySelector<HTMLElement>("#removetitle");
 		//messages.innerHTML="";
 		if (!id) {
 			if (this.lastreadmessageid && this.messages.has(this.lastreadmessageid)) {
@@ -3300,20 +3411,26 @@ class Channel extends SnowFlake {
 				messages.append(title);
 			}
 			this.infinitefocus = false;
-			loading.classList.remove("loading");
+			loading?.classList.remove("loading");
 			recordChannelLoad(performance.now() - loadStarted);
 			return;
 		} else if (removetitle) {
 			removetitle.remove();
 		}
-		if (this.localuser.focusChannel !== this) {
+		if (!this.isRenderedInView()) {
 			return;
 		}
-		Channel.clearScrollWrapLeaks();
+		if (isSplit) {
+			for (const thing of Array.from(messages.getElementsByClassName("scroller"))) {
+				thing.remove();
+			}
+		} else {
+			Channel.clearScrollWrapLeaks();
+		}
 		const div = await traceSpan("channel.load_messages", "ui.channel_load", () =>
 			this.infinite.getDiv(id, flash),
 		);
-		if (gid !== Channel.genid) {
+		if (token !== currentToken()) {
 			return;
 		}
 		messages.append(div);
@@ -3327,10 +3444,89 @@ class Channel extends SnowFlake {
 			this.infinite.focus(id, falsh, true);
 		});
 		*/
-		await this.focus(id, flash);
-		loading.classList.remove("loading");
+		if (isSplit) {
+			try {
+				await this.infinite.focus(id, flash);
+			} catch {}
+		} else {
+			await this.focus(id, flash);
+		}
+		loading?.classList.remove("loading");
 		recordChannelLoad(performance.now() - loadStarted);
 		//this.infinite.focus(id.id,false);
+	}
+	async openInSplit(): Promise<void> {
+		const lu = this.localuser;
+		if (!this.visible) return;
+		if (this === lu.focusChannel || this === lu.splitChannel) {
+			this.focusPane(this.isInSplitColumn() ? "split" : "main");
+			return;
+		}
+		if (lu.splitChannel) Channel.closeSplitColumn(lu);
+
+		const container = document.getElementById("splitScrollWrap") as HTMLDivElement | null;
+		if (!container) return;
+		const splitw = document.getElementById("splitw") as HTMLElement | null;
+		lu.splitChannel = this;
+		lu.focusedPane = "main";
+		if (splitw) splitw.hidden = false;
+		const handle = document.getElementById("splitHandle");
+		if (handle) handle.hidden = false;
+		const close = document.getElementById("splitClose");
+		if (close) close.hidden = false;
+		Channel.restoreSplitWidth();
+		this.setViewChannel(true);
+		this.placeSplitClose();
+		this.infinitefocus = false;
+		await this.putmessages();
+		await this.tryfocusinfinate(this.lastreadmessageid ?? this.lastmessageid, false, container);
+	}
+
+	closeSplit(): void {
+		const lu = this.localuser;
+		if (!this.isInSplitColumn()) return;
+		if (lu.focusedPane === "split") {
+			lu.focusChannel = lu.splitChannel;
+			lu.focusedPane = "main";
+			if (this.replyingto?.div) this.replyingto.div.classList.remove("replying");
+			this.replyingto = null;
+		}
+		this.setViewChannel(false);
+		this.infinitefocus = false;
+		lu.splitChannel = undefined;
+		const splitw = document.getElementById("splitw") as HTMLElement | null;
+		if (splitw) {
+			splitw.hidden = true;
+			splitw.style.removeProperty("flex");
+		}
+		const primary = document.getElementById("channelw");
+		if (primary) primary.style.removeProperty("flex");
+		const handle = document.getElementById("splitHandle");
+		if (handle) handle.hidden = true;
+		const close = document.getElementById("splitClose");
+		if (close) close.hidden = true;
+		const container = document.getElementById("splitScrollWrap");
+		if (container) container.innerHTML = "";
+		lu.focusChannel?.refreshHeader();
+		lu.focusChannel?.refreshComposer();
+		lu.focusChannel?.makereplybox();
+	}
+
+	static closeSplitColumn(localuser: Localuser): void {
+		const right =
+			localuser.focusedPane === "main" ? localuser.splitChannel : localuser.focusChannel;
+		right?.closeSplit();
+	}
+
+	static restoreSplitWidth(): void {
+		const stored = localStorage.getItem(SPLIT_WIDTH_KEY);
+		if (!stored) return;
+		const width = Number(stored);
+		if (Number.isNaN(width)) return;
+		const primary = document.getElementById("channelw");
+		if (primary) primary.style.flex = `0 0 ${Math.max(240, width)}px`;
+		const split = document.getElementById("splitw");
+		if (split) split.style.flex = "1 1 0";
 	}
 	private goBackIds(id: string, back: number, returnifnotexistant = true): string | undefined {
 		while (back !== 0) {
@@ -3572,12 +3768,14 @@ class Channel extends SnowFlake {
 		dont.style.marginLeft = "4px";
 		buttons.append(retryB, dont);
 
-		if (this === this.localuser.focusChannel) {
+		if (this.isRenderedInView()) {
 			if (!this.infinitefocus) {
-				await this.tryfocusinfinate();
+				await this.tryfocusinfinate(undefined, false, this.renderContainer());
 			}
 			await this.infinite.addedBottom();
-			this.focus(m.id, false);
+			if (this === this.localuser.focusChannel) {
+				this.focus(m.id, false);
+			}
 		}
 
 		return {
@@ -4026,9 +4224,9 @@ class Channel extends SnowFlake {
 
 		this.unreads();
 		this.guild.unreads();
-		if (this === this.localuser.focusChannel) {
+		if (this.isRenderedInView()) {
 			if (!this.infinitefocus) {
-				await this.tryfocusinfinate();
+				await this.tryfocusinfinate(undefined, false, this.renderContainer());
 			}
 			await this.infinite.addedBottom();
 			if (AutoTranslationService.isEnabled()) {
