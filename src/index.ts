@@ -35,6 +35,7 @@ import {SovrahiService} from "./services/sovrahi.js";
 import type * as C from "./typeChecker/chekerIndex.js";
 import {registerGlobalErrorHandling} from "./utils/errorHandling.js";
 import {initPerfReporting, recordStartup, traceSpan} from "./utils/perf.js";
+import {isValidTemplateCode} from "./utils/safety.js";
 
 registerGlobalErrorHandling();
 initPerfReporting();
@@ -58,6 +59,7 @@ if (localStorage.getItem("checkTypes")) {
 }
 if (window.location.pathname.startsWith("/channels")) {
 	let templateID = new URLSearchParams(window.location.search).get("templateID");
+	if (templateID && !isValidTemplateCode(templateID)) templateID = null;
 	await I18n.done;
 	await AutoTranslationService.refreshTargetLang();
 	await SovrahiService.handleAuthCallback();

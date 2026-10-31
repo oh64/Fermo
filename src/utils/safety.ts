@@ -61,6 +61,13 @@ export function isUnsafeJsonKey(key: string): boolean {
 	return UNSAFE_KEYS.has(key);
 }
 
+const TEMPLATE_CODE = /^[A-Za-z0-9_-]{1,128}$/;
+export function isValidTemplateCode(code: string | undefined | null): boolean {
+	if (!code) return false;
+	const bare = code.startsWith("discord:") ? code.slice("discord:".length) : code;
+	return TEMPLATE_CODE.test(bare);
+}
+
 export function isAssignableJsonKey(target: object, key: string): boolean {
 	let proto: object | null = Object.getPrototypeOf(target);
 	while (proto && proto !== Object.prototype) {

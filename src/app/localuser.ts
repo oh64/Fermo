@@ -82,7 +82,7 @@ import {recordGatewayRtt, recordGatewayDisconnect} from "../utils/perf.js";
 import {openUiGallery} from "./devGallery.js";
 import {PromiseLock} from "../utils/promiseLock.js";
 import {CDNParams} from "../utils/cdnParams.js";
-import {parseHttpUrl, randomBase32} from "../utils/safety.js";
+import {isValidTemplateCode, parseHttpUrl, randomBase32} from "../utils/safety.js";
 import {SnowFlake} from "../ui/snowflake.js";
 type traceObj = {
 	micros: number;
@@ -98,6 +98,11 @@ type inboxEntry = {
 };
 const inboxEagerLoad = 5;
 const wsCodesRetry = new Set([4000, 4001, 4002, 4003, 4005, 4007, 4008, 4009]);
+/** statuses gateway presence */
+const PRESENCE_STATUSES = new Set(["online", "dnd", "idle", "invisible", "offline"]);
+function isPresenceStatus(status: unknown): status is string {
+	return typeof status === "string" && PRESENCE_STATUSES.has(status);
+}
 interface CustomHTMLDivElement extends HTMLDivElement {
 	markdown: MarkDown;
 }
@@ -288,6 +293,20 @@ class Localuser {
 	set status(status: string) {
 		this.user.setstatus(status);
 	}
+	/** What we told the gateway when identifying */
+	private identifiedStatus?: string;
+	private statusStorageKey(): string {
+		return "fermo:status:" + (this.userinfo?.uid ?? "default");
+	}
+	/** The status this account last chose */
+	get storedStatus(): string {
+		const status = localStorage.getItem(this.statusStorageKey());
+		return isPresenceStatus(status) ? status : "online";
+	}
+	set storedStatus(status: string) {
+		if (!isPresenceStatus(status)) return;
+		localStorage.setItem(this.statusStorageKey(), status);
+	}
 	focusChannel: Channel | undefined;
 	focusGuild: Guild | undefined;
 	splitChannel: Channel | undefined;
@@ -302,6 +321,16 @@ class Localuser {
 		} else if (ws && ws.readyState === WebSocket.CONNECTING) {
 			this.wsQueue.push(data);
 		}
+	}
+	/** Update this session's presence after we're connected */
+	sendPresence(status: string) {
+		if (!isPresenceStatus(status)) return;
+		this.sendWS(
+			JSON.stringify({
+				op: 3,
+				d: {status, since: null, activities: [], afk: false},
+			}),
+		);
 	}
 	connectionSucceed = 0;
 	errorBackoff = 0;
@@ -377,8 +406,9 @@ class Localuser {
 					headers: user.headers,
 					method: "PATCH",
 				});
-				sessionStorage.setItem("status", status);
+				user.storedStatus = status;
 				user.user.setstatus(status);
+				user.sendPresence(status);
 			});
 		d.show();
 	}
@@ -537,12 +567,13 @@ class Localuser {
 		this.guilds = [];
 		this.guildids = new Map();
 		this.user = new User(ready.d.user, this);
-		this.user.setstatus(sessionStorage.getItem("status") || "online");
+		this.user.setstatus(this.storedStatus);
 		this.resume_gateway_url = ready.d.resume_gateway_url;
 		this.session_id = ready.d.session_id;
 
 		this.mdBox();
 
+		this.stopVoice();
 		this.voiceFactory = new VoiceFactory(
 			{id: this.user.id},
 			(g) => {
@@ -563,7 +594,14 @@ class Localuser {
 			this.userinfo.updateLocal();
 		}
 
-		this.status = this.ready.d.user_settings.status;
+		const savedStatus = this.ready.d.user_settings?.status;
+		if (isPresenceStatus(savedStatus)) {
+			this.storedStatus = savedStatus;
+			this.status = savedStatus;
+			if (this.identifiedStatus && this.identifiedStatus !== savedStatus) {
+				this.sendPresence(savedStatus);
+			}
+		}
 		Channel.closeSplitColumn(this);
 		if (this.focusChannel) {
 			void this.focusChannel.infinite.delete();
@@ -652,8 +690,20 @@ class Localuser {
 		if (!c) return;
 		new Message(m, c);
 	}
+	stopVoice(): void {
+		const factory = this.voiceFactory;
+		if (!factory) return;
+		this.voiceFactory = undefined;
+		try {
+			factory.currentVoice?.leave();
+			factory.disconect();
+		} catch (e) {
+			console.warn("failed to leave the voice call", e);
+		}
+	}
 	unload(): void {
 		this.initialized = false;
+		this.stopVoice();
 		this.outoffocus();
 		this.guilds = [];
 		this.guildids = new Map();
@@ -711,6 +761,8 @@ class Localuser {
 					this.resume_gateway_url = undefined;
 					this.session_id = undefined;
 				} else {
+					const identifyStatus = this.storedStatus;
+					this.identifiedStatus = identifyStatus;
 					ws.send(
 						JSON.stringify({
 							op: 2,
@@ -725,7 +777,7 @@ class Localuser {
 								},
 								compress: Boolean(DecompressionStream),
 								presence: {
-									status: sessionStorage.getItem("status") || "online",
+									status: identifyStatus,
 									since: null, //new Date().getTime()
 									activities: [],
 									afk: false,
@@ -2558,6 +2610,9 @@ class Localuser {
 					}
 				} else {
 					code = template.value;
+				}
+				if (!isValidTemplateCode(code)) {
+					throw new FormError(template, I18n.guild.invalidTemplate());
 				}
 				form.fetchURL = this.info.api + "/guilds/templates/" + code;
 			});

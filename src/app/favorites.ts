@@ -1,5 +1,6 @@
 import {favandfreq, freq} from "../ui/jsontypes.js";
 import {Localuser} from "./localuser.js";
+import {isUnsafeJsonKey} from "../utils/safety.js";
 const enum saveImportance {
 	no = 0,
 	verylow = 1,
@@ -206,13 +207,16 @@ export class Favorites {
 		this.saveLocal();
 		return;
 	}
+	safeKeys(obj: {[key: string]: unknown}): Set<string> {
+		return new Set(Object.keys(obj).filter((key) => !isUnsafeJsonKey(key)));
+	}
 	mixNewOldNetwork(
 		newf: {[key: string]: freq},
 		old: {[key: string]: freq},
 		net: {[key: string]: freq},
 	) {
-		const oldKeys = new Set(Object.keys(old));
-		const newKeys = new Set(Object.keys(newf));
+		const oldKeys = this.safeKeys(old);
+		const newKeys = this.safeKeys(newf);
 		const removedKeys = oldKeys.difference(newKeys);
 		const addedKeys = newKeys.difference(oldKeys);
 		for (const key of removedKeys) {
@@ -253,8 +257,8 @@ export class Favorites {
 	saveDifs(diffs: Partial<favandfreq>, save = true) {
 		const old = this.getOld();
 		if (diffs.favoriteGifs?.gifs) {
-			const oldKeys = new Set(Object.keys(old.favoriteGifs.gifs));
-			const newKeys = new Set(Object.keys(this.gifs));
+			const oldKeys = this.safeKeys(old.favoriteGifs.gifs);
+			const newKeys = this.safeKeys(this.gifs);
 			const removedKeys = oldKeys.difference(newKeys);
 			const addedKeys = newKeys.difference(oldKeys);
 			for (const key of removedKeys) {

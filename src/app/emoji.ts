@@ -10,6 +10,8 @@ import {CDNParams} from "../utils/cdnParams.js";
 import {removeAni} from "../utils/utils.js";
 
 //I need to recompile the emoji format for translation
+/** The only thing allowed to be used as an emoji id */
+const SNOWFLAKE = /^\d{17,21}$/;
 class Emoji {
 	static emojis: {
 		name: string;
@@ -54,6 +56,7 @@ class Emoji {
 	}
 	static emojiMap = new WeakMap<Localuser, Map<string, emojiSource | void>>();
 	static async lookupEmoji(id: string, localuser: Localuser): Promise<emojiSource | void> {
+		if (!SNOWFLAKE.test(id)) return undefined;
 		const guild = localuser.guilds.find((guild) => guild.emojis.find((emoji) => emoji.id === id));
 		if (guild) {
 			return {
@@ -86,7 +89,8 @@ class Emoji {
 		return json;
 	}
 	getHTML(bigemoji: boolean = false, click = true) {
-		if (this.id) {
+		const imgId = this.id && SNOWFLAKE.test(this.id) ? this.id : undefined;
+		if (imgId) {
 			if (!this.owner) throw new Error("owner is missing for custom emoji!");
 			const emojiElem = document.createElement("img");
 			emojiElem.classList.add("md-emoji");
@@ -95,7 +99,7 @@ class Emoji {
 			emojiElem.src =
 				this.owner.info.cdn +
 				"/emojis/" +
-				this.id +
+				imgId +
 				"." +
 				(this.animated ? "gif" : "png") +
 				new CDNParams({expectedSize: 32, animated: this.animated});
@@ -115,7 +119,7 @@ class Emoji {
 					div.classList.add("flexttb", "EmojiGuildMenu");
 
 					const localuser = this.localuser as Localuser;
-					const lookup = await Emoji.lookupEmoji(this.id as string, localuser);
+					const lookup = await Emoji.lookupEmoji(imgId, localuser);
 
 					const top = document.createElement("div");
 					top.classList.add("flexltr", "GuildEmojiTop");
@@ -213,7 +217,11 @@ class Emoji {
 
 			return emojiElem;
 		} else {
-			throw new Error("This path should *never* be gone down, this means a malformed emoji");
+			const emojiElem = document.createElement("span");
+			emojiElem.classList.add("md-emoji");
+			emojiElem.classList.add(bigemoji ? "bigemoji" : "smallemoji");
+			emojiElem.textContent = this.id ?? "";
+			return emojiElem;
 		}
 	}
 	static decodeEmojiList(buffer: ArrayBuffer) {

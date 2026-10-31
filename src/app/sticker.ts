@@ -85,6 +85,7 @@ class Sticker extends SnowFlake {
 	}
 	static emojiMap = new WeakMap<Localuser, Map<string, Sticker | void>>();
 	static async lookupEmoji(id: string, localuser: Localuser): Promise<Sticker | void> {
+		if (!/^\d{17,21}$/.test(id)) return undefined;
 		const guild = localuser.guilds.find((guild) => guild.emojis.find((emoji) => emoji.id === id));
 		if (guild) {
 			const sticker = guild.stickers.find((_) => _.id === id);

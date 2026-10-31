@@ -59,6 +59,18 @@ function isSafeClientName(name: string): boolean {
 	return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name);
 }
 
+const SNOWFLAKE = /^\d{17,21}$/;
+
+function encodedReactionName(name: string | undefined | null): string {
+	return encodeURIComponent(name ?? "");
+}
+
+function encodedReactionEmoji(emoji: {name: string; id?: string | null}): string {
+	const name = encodedReactionName(emoji.name);
+	if (emoji.id && SNOWFLAKE.test(emoji.id)) return `${name}:${emoji.id}`;
+	return name;
+}
+
 function getClientLabelFromNonce(nonce?: string): string | undefined {
 	if (!nonce) return undefined;
 	if (/^\d{1,10}$/.test(nonce)) {
@@ -451,7 +463,7 @@ class Message extends SnowFlake {
 					curSelect.classList.add("current");
 					if (!users) {
 						const f = await fetch(
-							`${this.info.api}/channels/${this.channel.id}/messages/${this.id}/reactions/${reaction.emoji.name}?limit=50&type=0`,
+							`${this.info.api}/channels/${this.channel.id}/messages/${this.id}/reactions/${encodedReactionName(reaction.emoji.name)}?limit=50&type=0`,
 							{headers: this.headers},
 						);
 						users = ((await f.json()) as userjson[]).map((_) => new User(_, this.localuser));
@@ -500,13 +512,9 @@ class Message extends SnowFlake {
 
 		let reactiontxt: string;
 		if (emoji instanceof Emoji) {
-			if (emoji.id) {
-				reactiontxt = `${emoji.name}:${emoji.id}`;
-			} else {
-				reactiontxt = encodeURIComponent(emoji.name);
-			}
+			reactiontxt = encodedReactionEmoji(emoji);
 		} else {
-			reactiontxt = encodeURIComponent(emoji);
+			reactiontxt = encodedReactionName(emoji);
 		}
 		if (!remove) {
 			this.localuser.favorites.addReactEmoji(
@@ -2047,8 +2055,8 @@ class Message extends SnowFlake {
 				reaction.classList.add("meReacted");
 			}
 			let emoji: HTMLElement;
-			if (thing.emoji.id || /\d{17,21}/.test(thing.emoji.name)) {
-				if (/\d{17,21}/.test(thing.emoji.name)) {
+			if (thing.emoji.id || /^\d{17,21}$/.test(thing.emoji.name)) {
+				if (/^\d{17,21}$/.test(thing.emoji.name)) {
 					thing.emoji.id = thing.emoji.name; //Should stop being a thing once the server fixes this bug
 				}
 				const emo = new Emoji(
@@ -2063,7 +2071,7 @@ class Message extends SnowFlake {
 			const h = new Hover(async () => {
 				//TODO this can't be real, name conflicts must happen, but for now it's fine
 				const f = await fetch(
-					`${this.info.api}/channels/${this.channel.id}/messages/${this.id}/reactions/${thing.emoji.name}?limit=3&type=0`,
+					`${this.info.api}/channels/${this.channel.id}/messages/${this.id}/reactions/${encodedReactionName(thing.emoji.name)}?limit=3&type=0`,
 					{headers: this.headers},
 				);
 				const json = (await f.json()) as userjson[];

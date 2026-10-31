@@ -372,6 +372,7 @@
 		"helpTips?": "Send helpful tips for your guild!",
 		"howJoin": "How can people join your guild?",
 		"icon:": "Icon:",
+		"invalidTemplate": "That doesn't look like a template code",
 		"invites": "Invites",
 		"joinConfirm": "Join $1?",
 		"leave": "Leave guild",
