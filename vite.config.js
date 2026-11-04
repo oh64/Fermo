@@ -7,8 +7,9 @@ const {version: FERMO_VERSION, release: FERMO_RELEASE} = getVersionInfo();
 
 const ROOT = import.meta.dirname;
 
+const LOCAL = "http://* ws://*"; // TODO: bleh
 const SECURITY_HEADERS = `/*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://js.hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://*.hcaptcha.com https://newassets.hcaptcha.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'
+  Content-Security-Policy: default-src 'self' ${LOCAL}; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://js.hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https: ${LOCAL}; img-src 'self' data: blob: https: ${LOCAL}; media-src 'self' blob: https: ${LOCAL}; font-src 'self' data: https: ${LOCAL}; connect-src 'self' https: wss: ${LOCAL}; frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://*.hcaptcha.com https://newassets.hcaptcha.com ${LOCAL}; worker-src 'self' blob: ${LOCAL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self' ${LOCAL}
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
