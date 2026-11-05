@@ -1001,7 +1001,8 @@
 		"experiments": {
 			"title": "Experiments",
 			"description": "Features that are still being worked on. They can change or break without notice.",
-			"splitView": "EXPERIMENTAL split view"
+			"splitView": "EXPERIMENTAL split view",
+			"hideTongue": "EXPERIMENTAL hide \":P\""
 		}
 	},
 	"settingsCategories": {

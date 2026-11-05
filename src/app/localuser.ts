@@ -4296,6 +4296,14 @@ class Localuser {
 				},
 				{initState: localSettings.experimentalSplitView},
 			);
+			experiments.addCheckboxInput(
+				I18n.settings.experiments.hideTongue(),
+				(checked) => {
+					localSettings.experimentalHideTongue = checked;
+					setLocalSettings(localSettings);
+				},
+				{initState: localSettings.experimentalHideTongue},
+			);
 		}
 
 		settings.addSection(

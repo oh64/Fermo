@@ -7,6 +7,7 @@ import {Dialog} from "./settings.js";
 import {Contextmenu} from "../components/contextmenu.js";
 import {normalizeInviteLink} from "../utils/inviteUtils.js";
 import {originMatches, parseLinkUrl} from "../utils/safety.js";
+import {getLocalSettings} from "../utils/storage/localSettings.js";
 
 const ESCAPE_CHARS = new Set("\\`{}[]()<>*_#+-.!|@");
 const BULLET_CHARS = new Set("*+- ");
@@ -116,7 +117,11 @@ class MarkDown {
 		return this.makeHTML().textContent;
 	}
 	makeHTML({keep = this.keep, stdsize = this.stdsize} = {}) {
-		const html = this.markdown(this.txt, {keep, stdsize});
+		const source =
+			!keep && getLocalSettings().experimentalHideTongue
+				? this.txt.replace(/:P/gi, "")
+				: this.txt;
+		const html = this.markdown(source, {keep, stdsize});
 		if (
 			!keep &&
 			!this.localuser?.perminfo?.user?.gradientColors &&
