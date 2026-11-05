@@ -615,7 +615,6 @@ async function checkURLs(wellknown: string, urls: InstanceUrls) {
 				clicked = true;
 				if (urls == null) throw new Error("Unexpected undefined, exiting");
 				const temp = new URL(wellknown);
-				temp.port = "";
 				const newOrigin = temp.host;
 				const protocol = temp.protocol;
 				const tempurls = {
@@ -628,7 +627,7 @@ async function checkURLs(wellknown: string, urls: InstanceUrls) {
 				tempurls.api.protocol = protocol;
 
 				tempurls.cdn.host = newOrigin;
-				tempurls.api.protocol = protocol;
+				tempurls.cdn.protocol = protocol;
 
 				tempurls.gateway.host = newOrigin;
 				tempurls.gateway.protocol = temp.protocol === "http:" ? "ws:" : "wss:";
@@ -697,7 +696,7 @@ export async function getApiUrlsV1(str: string): Promise<InstanceUrls | null> {
 	function appendApi(str: string) {
 		return str.includes("api") ? str : str.endsWith("/") ? str + "api" : str + "/api";
 	}
-	if (!URL.canParse(str)) {
+	if (!URL.canParse(str) || !/^https?:\/\//i.test(str)) {
 		if (stringURLMap.size === 0) {
 			await new Promise<void>((res) => {
 				let intervalID = setInterval(() => {
@@ -724,7 +723,7 @@ export async function getApiUrlsV1(str: string): Promise<InstanceUrls | null> {
 					}
 				}
 			} else if (!str.match(/^https?:\/\//gm)) {
-				str = "https://" + str;
+				str = (isLoopback(str) ? "http://" : "https://") + str;
 			}
 		}
 	}
