@@ -5553,6 +5553,7 @@ ul {
 	flex-grow: 0;
 	align-items: center;
 	overflow-x: auto;
+	overflow-y: hidden;
 }
 
 .emojiSelect {
