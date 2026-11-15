@@ -5574,6 +5574,32 @@ ul {
 	transform: scale(1.2);
 }
 
+@media (hover: hover) and (pointer: fine) {
+	.emojirow {
+		flex-direction: column;
+		width: 40px;
+		height: 336px;
+		margin-bottom: -296px;
+		overflow-x: hidden;
+		overflow-y: auto;
+		transform: rotate(-90deg) translateY(-40px);
+		transform-origin: right top;
+		scrollbar-width: none;
+
+		&::-webkit-scrollbar {
+			display: none;
+		}
+	}
+
+	.emojirow > .emojiSelect {
+		transform: rotate(90deg);
+	}
+
+	.emojirow > .emojiSelect:hover {
+		transform: rotate(90deg) scale(1.2);
+	}
+}
+
 .emoji-server,
 .emojiBody .smallemoji {
 	width: auto;

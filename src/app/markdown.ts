@@ -11,7 +11,7 @@ import {getLocalSettings} from "../utils/storage/localSettings.js";
 
 const ESCAPE_CHARS = new Set("\\`{}[]()<>*_#+-.!|@");
 const BULLET_CHARS = new Set("*+- ");
-const LINK_END_CHARS = new Set("\\<>|[] \n(){}（）");
+const LINK_END_CHARS = new Set("\\<>|[] \n{}（）");
 const NUMBERS = new Set(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 const ANGLE_INVALID = new Set([">", "<"]);
 const ALLOWED_PROTOCOLS = new Set(["https:", "http:"]);
@@ -651,9 +651,17 @@ class MarkDown {
 			) {
 				let build = "http";
 				let j = i + 4;
+				let parens = 0;
 				for (; txt[j] !== undefined; j++) {
 					const char = txt[j];
-					if (LINK_END_CHARS.has(char)) {
+					if (char === "(") {
+						parens++;
+					} else if (char === ")") {
+						if (parens === 0) {
+							break;
+						}
+						parens--;
+					} else if (LINK_END_CHARS.has(char)) {
 						break;
 					}
 					build += char;
@@ -948,6 +956,7 @@ class MarkDown {
 				let partsFound = 0;
 				let j = i + 1;
 				let build = "[";
+				let parenDepth = 0;
 				for (; txt[j] !== void 0; j++) {
 					build += txt[j];
 
@@ -972,7 +981,13 @@ class MarkDown {
 						} else {
 							break;
 						}
+					} else if (partsFound === 1 && txt[j] === "(") {
+						if (txt[j - 1] !== "]") parenDepth++;
 					} else if (partsFound === 1 && (txt[j] === ")" || txt[j] === "）")) {
+						if (parenDepth !== 0) {
+							parenDepth--;
+							continue;
+						}
 						partsFound++;
 						break;
 					}
@@ -981,7 +996,7 @@ class MarkDown {
 					appendcurrent();
 
 					const parts = build.match(
-						/^\[(.+)\][（(]<?(https?:[^)）\s]+?)>?(?:\s+(?:"([^"]+)"|'([^']+)'|([^)）]+)))?[）)]$/,
+						/^\[(.+)\][（(]<?(https?:(?:[^()（）\s]|\((?:[^()（）\s]*)\))+)>?(?:\s+(?:"([^"]+)"|'([^']+)'|([^)）]+)))?[）)]$/,
 					);
 					if (parts) {
 						const linkElem = document.createElement("a");

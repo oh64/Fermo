@@ -65,6 +65,13 @@ describe("Markdown link parsing", () => {
 		expect(link.title).toContain("https://example.com");
 	});
 
+	it("parses a destination containing balanced parentheses", () => {
+		const url = "https://en.wikipedia.org/wiki/Gemini_(protocol)";
+		const [link] = links(`[wiki](${url})`);
+		expect(link.text).toBe("wiki");
+		expect(link.title).toContain(url);
+	});
+
 	it("parses CJK labels with full-width parentheses", () => {
 		const [link] = links("[加入 Fermo 官方公會]（https://example.com/projects/fermo/）");
 		expect(link.text).toBe("加入 Fermo 官方公會");
@@ -77,6 +84,23 @@ describe("Markdown link parsing", () => {
 		const a = html.querySelector("a") as HTMLAnchorElement;
 		expect(a?.getAttribute("href")).toBe("https://example.com/path");
 		MarkDown.trustedDomains.delete("example.com");
+	});
+
+	it("autolink keeps balanced parentheses inside the URL", () => {
+		const url = "https://en.wikipedia.org/wiki/Gemini_(protocol)";
+		const html = new MarkDown(url).makeHTML();
+		const a = html.querySelector("a") as HTMLAnchorElement;
+		expect(a).toBeTruthy();
+		expect(a.textContent).toBe(url);
+	});
+
+	it("autolink keeps the whole URL when wrapped in plain parentheses", () => {
+		const url = "https://en.wikipedia.org/wiki/Gemini_(protocol)";
+		const html = new MarkDown(`(link: ${url})`).makeHTML();
+		const a = html.querySelector("a") as HTMLAnchorElement;
+		expect(a).toBeTruthy();
+		expect(a.textContent).toBe(url);
+		expect(html.textContent?.endsWith(")")).toBe(true);
 	});
 
 	it("autolink does not swallow a trailing full-width close paren", () => {
