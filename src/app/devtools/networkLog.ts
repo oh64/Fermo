@@ -1,4 +1,5 @@
 import {getDeveloperSettings} from "../../utils/storage/devSettings.js";
+import {isOpenpanelUrl} from "../../utils/openpanel.js";
 
 const HTTP_BODY_CAP = 256 * 1024;
 const GATEWAY_PAYLOAD_CAP = 64 * 1024;
@@ -123,6 +124,7 @@ export function recordFetch(
 	error?: unknown,
 ): void {
 	const url = new URL(input instanceof Request ? input.url : input, window.location.href);
+	if (isOpenpanelUrl(url)) return;
 	const entry: NetworkLogEntry = {
 		id: journal.takeId(),
 		kind: "http",

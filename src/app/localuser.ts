@@ -175,16 +175,21 @@ function makeOpenpanelAnalyticsWidget(
 		description.textContent = modeDescription;
 	};
 
+	const modeFromSlider = () =>
+		OpenPanelAnalyticsModeValues[maxIndex - Number(slider.value)] || OpenPanelAnalyticsMode.Default;
+
 	slider.oninput = () => {
-		const mode =
-			OpenPanelAnalyticsModeValues[maxIndex - Number(slider.value)] ||
-			OpenPanelAnalyticsMode.Default;
+		const mode = modeFromSlider();
 		sync(mode);
-		onChange(mode);
 		try {
 			root.dispatchEvent(new CustomEvent("openpanel:modechange", {detail: {mode}}));
 			document.dispatchEvent(new CustomEvent("openpanel:modechange", {detail: {mode}}));
 		} catch {}
+	};
+	slider.onchange = () => {
+		const mode = modeFromSlider();
+		sync(mode);
+		onChange(mode);
 	};
 
 	sync(currentMode);
@@ -1100,6 +1105,7 @@ class Localuser {
 						const users = this.userMap.get(temp.d.id);
 						if (users) {
 							users.userupdate(temp.d);
+							if (users === this.user) this.identifyOpenpanelUser();
 						}
 					}
 					break;
@@ -2022,6 +2028,11 @@ class Localuser {
 				analytics_mode: trackingMode,
 			},
 		});
+	}
+	loaduser(): void {
+		(document.getElementById("username") as HTMLSpanElement).textContent = this.user.username;
+		(document.getElementById("userpfp") as HTMLImageElement).src = this.user.getpfpsrc();
+		(document.getElementById("status") as HTMLSpanElement).textContent = this.status;
 		const loading = document.getElementById("loading");
 		const loaddesc = document.getElementById("load-desc");
 		if (loading) {
@@ -2031,12 +2042,6 @@ class Localuser {
 		if (loaddesc) {
 			loaddesc.textContent = I18n.loaded();
 		}
-	}
-	loaduser(): void {
-		(document.getElementById("username") as HTMLSpanElement).textContent = this.user.username;
-		(document.getElementById("userpfp") as HTMLImageElement).src = this.user.getpfpsrc();
-		(document.getElementById("status") as HTMLSpanElement).textContent = this.status;
-		this.identifyOpenpanelUser();
 	}
 	isAdmin(): boolean {
 		if (this.focusGuild) {

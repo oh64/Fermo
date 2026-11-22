@@ -76,6 +76,7 @@ let op: OpenPanelInstance | null = null;
 let replaySampled = false;
 let sessionOpenTracked = false;
 let unloadTrackingInstalled = false;
+let lastIdentitySignature: string | null = null;
 const fermoVersion = __FERMO_RELEASE__;
 
 function canInitOpenpanel(): boolean {
@@ -117,6 +118,7 @@ export function initOpenpanel(force = false): OpenPanelInstance | null {
 	if (op && !force) {
 		return op;
 	}
+	lastIdentitySignature = null;
 	replaySampled = Math.random() < replaySampleRate;
 	const options = {
 		clientId,
@@ -180,11 +182,43 @@ export function sendOpenpanelAnalyticsModeChange(
 	});
 }
 
+function identitySignature(identity: OpenPanelIdentity): string {
+	return JSON.stringify([
+		identity.profileId,
+		identity.firstName ?? "",
+		identity.avatar ?? "",
+		identity.properties ?? {},
+	]);
+}
+
 export function identifyOpenpanel(identity: OpenPanelIdentity): void {
 	if (!canTrackFeatureEvents()) return;
 	const inst = initOpenpanel();
 	if (!inst) return;
+	const signature = identitySignature(identity);
+	if (signature === lastIdentitySignature) return;
+	lastIdentitySignature = signature;
 	safeOpenpanelCall(inst.identify(identity));
+}
+
+export function isOpenpanelUrl(input: RequestInfo | URL): boolean {
+	if (!apiUrl) return false;
+	try {
+		const target =
+			input instanceof URL
+				? input
+				: new URL(input instanceof Request ? input.url : input, window.location.href);
+		const base = new URL(apiUrl, window.location.href);
+		const basePath = base.pathname.replace(/\/+$/, "");
+		return (
+			target.origin === base.origin &&
+			(basePath === "" ||
+				target.pathname === basePath ||
+				target.pathname.startsWith(basePath + "/"))
+		);
+	} catch {
+		return false;
+	}
 }
 
 export function clearOpenpanel(): void {
@@ -196,6 +230,7 @@ export function clearOpenpanel(): void {
 		);
 	}
 	sessionOpenTracked = false;
+	lastIdentitySignature = null;
 	op?.clear?.();
 	op = null;
 }
