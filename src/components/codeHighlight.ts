@@ -37,6 +37,7 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 import {I18n} from "../i18n.js";
+import {copyText} from "../utils/clipboard.js";
 
 const LANGUAGES = {
 	bash,
@@ -142,26 +143,6 @@ function label(path: string, fallback: string): string {
 		return I18n.getTranslation(path);
 	} catch {
 		return fallback;
-	}
-}
-
-async function copyText(text: string) {
-	try {
-		await navigator.clipboard.writeText(text);
-	} catch {
-		const area = document.createElement("textarea");
-		area.value = text;
-		area.style.position = "fixed";
-		area.style.top = "-1000px";
-		area.style.opacity = "0";
-		document.body.append(area);
-		area.select();
-		try {
-			document.execCommand("copy");
-		} catch {
-			// nvm
-		}
-		area.remove();
 	}
 }
 

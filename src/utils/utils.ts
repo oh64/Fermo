@@ -6,6 +6,7 @@ import {isLoopback, trimTrailingSlashes} from "./netUtils";
 import {getLocalSettings, ServiceWorkerMode, setLocalSettings} from "./storage/localSettings";
 import {getPreferences} from "./storage/userPreferences";
 import {getDeveloperSettings} from "./storage/devSettings";
+import {recordFetch} from "../app/devtools/networkLog";
 import {getUserInfos, setUserInfos, updateUserInfos} from "./storage/userInfos.js";
 import {readStorageJson} from "./storage/json.js";
 import {MarkDown} from "../app/markdown.js";
@@ -967,8 +968,33 @@ const checkInstance = Object.assign(
 			init = init || {};
 			init.credentials ??= "include";
 		}
+		if (!getDeveloperSettings().apiInspector) {
+			return originalFetch(input, init);
+		}
 
-		return originalFetch(input, init);
+		const startMs = performance.now();
+		const record = (res?: Response, error?: unknown) => {
+			try {
+				recordFetch(input, init, startMs, res, error);
+			} catch (e) {
+				console.warn("[DevTools] failed to record fetch", e);
+			}
+		};
+		try {
+			return originalFetch(input, init).then(
+				(res) => {
+					record(res);
+					return res;
+				},
+				(error) => {
+					record(undefined, error);
+					throw error;
+				},
+			);
+		} catch (e) {
+			record(undefined, e);
+			throw e;
+		}
 	};
 }
 export {checkInstance};

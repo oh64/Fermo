@@ -2122,7 +2122,7 @@ textarea:focus {
 }
 
 .hoverthing {
-	z-index: 200;
+	z-index: 1000;
 	position: absolute;
 	padding: 0.04in;
 	border: solid 0.03in var(--dock-bg);
@@ -8486,4 +8486,578 @@ img.error::after {
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 	color: var(--secondary-text);
+}
+
+/* DevTools overlay */
+#devToolsBg.background {
+	z-index: 300;
+}
+
+.devToolsPanel {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: min(1500px, calc(100vw - 24px));
+	height: calc(100dvh - 24px);
+	max-height: calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 24px);
+	border-radius: 8px;
+	overflow: hidden;
+	background: var(--primary-bg);
+	box-shadow:
+		0 0 24px var(--shadow),
+		0 0 1.5px var(--primary-text);
+}
+
+.devToolsHeader {
+	box-sizing: border-box;
+	align-items: center;
+	gap: 14px;
+	padding: 8px 14px;
+	flex-shrink: 0;
+	background: var(--secondary-bg);
+}
+
+.devToolsTitle {
+	margin: 0;
+	font-size: 1.1em;
+}
+
+.devToolsTabs {
+	display: flex;
+	gap: 4px;
+	margin-left: auto;
+}
+
+.devToolsTab {
+	background: transparent;
+	border: none;
+	border-radius: 4px;
+	padding: 6px 14px;
+	color: var(--secondary-text);
+	cursor: pointer;
+	font: inherit;
+}
+
+.devToolsTab.active {
+	background: var(--primary-hover);
+	color: var(--primary-text);
+}
+
+.devToolsClose {
+	cursor: pointer;
+	width: 24px;
+	height: 24px;
+	flex-shrink: 0;
+	background: var(--secondary-text);
+}
+
+.devToolsBody {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+/* Network tab */
+.devNetRoot {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.devNetToolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	flex-shrink: 0;
+	border-bottom: 1px solid color-mix(in srgb, var(--secondary-text), transparent 70%);
+}
+
+.devNetFilter {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 0.85em;
+	color: var(--secondary-text);
+}
+
+.devNetFilter select,
+.devNetSearch {
+	background: var(--secondary-bg);
+	color: var(--primary-text);
+	border: 1px solid color-mix(in srgb, var(--secondary-text), transparent 60%);
+	border-radius: 4px;
+	padding: 3px 6px;
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.devNetSearch {
+	flex: 1;
+	min-width: 120px;
+}
+
+.devNetFollow {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 0.85em;
+	color: var(--secondary-text);
+}
+
+.devNetClear,
+.devNetCopy,
+.devTraceImport,
+.devTraceCopy {
+	background: var(--secondary-bg);
+	color: var(--primary-text);
+	border: 1px solid color-mix(in srgb, var(--secondary-text), transparent 60%);
+	border-radius: 4px;
+	padding: 4px 10px;
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.85em;
+	margin-left: auto;
+}
+
+.devNetCopy {
+	margin-left: auto;
+}
+
+.devNetBody {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.devNetList {
+	overflow-y: auto;
+	min-height: 0;
+	border-right: 1px solid color-mix(in srgb, var(--secondary-text), transparent 70%);
+}
+
+.devNetDetail {
+	overflow-y: auto;
+	min-height: 0;
+	padding: 8px 12px;
+}
+
+.devNetRow {
+	display: grid;
+	grid-template-columns: 56px 44px minmax(0, 1fr) 68px;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 10px;
+	cursor: pointer;
+	font-size: 0.85em;
+	font-family: var(--font-mono, monospace);
+}
+
+.devNetRow:hover {
+	background: var(--primary-hover);
+}
+
+.devNetRow.selected {
+	background: var(--secondary-bg);
+}
+
+.devNetMethod {
+	font-weight: 600;
+}
+
+.devNetM-GET {color: var(--blue);}
+.devNetM-POST {color: var(--green);}
+.devNetM-DELETE {color: var(--red);}
+.devNetM-WS {color: var(--yellow);}
+
+.devNetPath {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--secondary-text);
+}
+
+.devNetTime {
+	text-align: right;
+	color: var(--secondary-text);
+}
+
+.devNetS-2xx {color: var(--green);}
+.devNetS-3xx {color: var(--blue);}
+.devNetS-4xx {color: var(--yellow);}
+.devNetS-5xx,
+.devNetS-error {color: var(--red);}
+.devNetS-gw {color: var(--link);}
+
+.devNetEmpty {
+	padding: 24px;
+	color: var(--secondary-text);
+	font-size: 0.9em;
+}
+
+.devNetDetailHead {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.devNetDetailTitle {
+	margin: 8px 0;
+	font-size: 1em;
+	word-break: break-all;
+}
+
+.devNetCopy {
+	margin-left: auto;
+	flex-shrink: 0;
+}
+
+.devNetSection {
+	margin-bottom: 12px;
+}
+
+.devNetSectionTitle {
+	margin: 10px 0 4px;
+	font-size: 0.8em;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--secondary-text);
+}
+
+.devNetSection pre {
+	margin: 0;
+	padding: 8px;
+	overflow-x: auto;
+	background: var(--secondary-bg);
+	border-radius: 4px;
+	font-size: 0.85em;
+	max-height: 320px;
+	overflow-y: auto;
+}
+
+.devNetHint {
+	margin-top: 8px;
+	font-size: 0.8em;
+	color: var(--secondary-text);
+}
+
+/* Traces tab */
+.devTraceRoot {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
+	position: relative;
+}
+
+.devTraceRoot.devTraceDropActive .devTraceDrop {
+	border-color: var(--link);
+	background: color-mix(in srgb, var(--link), transparent 90%);
+}
+
+.devTraceToolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	flex-shrink: 0;
+}
+
+.devTraceSourceLabel {
+	font-size: 0.85em;
+	color: var(--secondary-text);
+}
+
+.devTraceToolbar select {
+	background: var(--secondary-bg);
+	color: var(--primary-text);
+	border: 1px solid color-mix(in srgb, var(--secondary-text), transparent 60%);
+	border-radius: 4px;
+	padding: 3px 6px;
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.devTraceSources {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	background: var(--secondary-bg);
+	border: 1px solid color-mix(in srgb, var(--secondary-text), transparent 60%);
+	border-radius: 6px;
+}
+
+.devTraceSourceBtn {
+	background: transparent;
+	border: none;
+	border-radius: 4px;
+	padding: 4px 12px;
+	color: var(--secondary-text);
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.devTraceSourceBtn.active {
+	background: var(--primary-hover);
+	color: var(--primary-text);
+}
+
+.devTraceImport {
+	margin-left: 0;
+}
+
+.devTraceStats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px;
+	padding: 0 10px 8px;
+	font-size: 0.85em;
+	color: var(--secondary-text);
+}
+
+.devTraceDrop {
+	margin: 10px;
+	padding: 40px 16px;
+	text-align: center;
+	border: 2px dashed color-mix(in srgb, var(--secondary-text), transparent 40%);
+	border-radius: 8px;
+	color: var(--secondary-text);
+	cursor: pointer;
+}
+
+.devTraceProgress {
+	padding: 6px 10px;
+	font-size: 0.85em;
+	color: var(--secondary-text);
+}
+
+.devTreeWrap {
+	flex: 1;
+	min-height: 0;
+	padding: 0 10px 20px;
+}
+
+.devTreeBody {
+	margin-left: 14px;
+	border-left: 2px solid color-mix(in srgb, var(--secondary-text), transparent 70%);
+}
+
+.devTraceMore {
+	display: block;
+	margin: 6px auto;
+	background: var(--secondary-bg);
+	color: var(--primary-text);
+	border: 1px solid color-mix(in srgb, var(--secondary-text), transparent 60%);
+	border-radius: 4px;
+	padding: 4px 12px;
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.devTraceCopy {
+	margin-left: auto;
+}
+
+/* DevTools trace views */
+.devTraceControlGroup[hidden],
+.devTreeWrap[hidden],
+.devFlameWrap[hidden],
+.devFlameNote[hidden],
+.devHotspotsWrap[hidden],
+.devTraceRoot [hidden] {
+	display: none;
+}
+
+.devTraceViewbar {
+	display: flex;
+	gap: 4px;
+	padding: 0 10px 8px;
+	flex-shrink: 0;
+}
+
+.devTraceViewBtn {
+	background: var(--secondary-bg);
+	border: 1px solid color-mix(in srgb, var(--secondary-text), transparent 60%);
+	border-radius: 4px;
+	padding: 4px 14px;
+	color: var(--secondary-text);
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.devTraceViewBtn.active {
+	background: var(--primary-hover);
+	color: var(--primary-text);
+	border-color: var(--primary-text);
+}
+
+.devTraceControls {
+	padding: 0 10px 8px;
+	flex-shrink: 0;
+}
+
+.devTraceControlGroup {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.devTraceControlLabel {
+	font-size: 0.85em;
+	color: var(--secondary-text);
+}
+
+.devTraceControlGroup select,
+.devTraceThreshold,
+.devTraceSearch {
+	background: var(--secondary-bg);
+	color: var(--primary-text);
+	border: 1px solid color-mix(in srgb, var(--secondary-text), transparent 60%);
+	border-radius: 4px;
+	padding: 3px 6px;
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.devTraceThreshold {
+	width: 56px;
+}
+
+.devTraceSearch {
+	min-width: 160px;
+}
+
+.devTraceFind,
+.devTraceBtn {
+	background: var(--secondary-bg);
+	color: var(--primary-text);
+	border: 1px solid color-mix(in srgb, var(--secondary-text), transparent 60%);
+	border-radius: 4px;
+	padding: 3px 10px;
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.devTraceFind:disabled,
+.devTraceBtn:disabled,
+.devTraceCopy:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.devTraceMatches {
+	font-size: 0.8em;
+	color: var(--secondary-text);
+}
+
+.devTraceCrumb {
+	font-size: 0.8em;
+	color: var(--secondary-text);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	max-width: 50vw;
+}
+
+.devFlameWrap {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 4px 10px;
+	cursor: crosshair;
+}
+
+.devFlameWrap canvas {
+	display: block;
+}
+
+.devFlameNote {
+	padding: 4px 10px;
+	font-size: 0.8em;
+	color: var(--secondary-text);
+}
+
+.devHotspotsWrap {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 0 10px 20px;
+}
+
+.devHotRow {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr) 90px 90px 70px 56px;
+	gap: 8px;
+	padding: 4px 8px;
+	font-size: 0.85em;
+	font-family: var(--font-mono, monospace);
+	align-items: center;
+}
+
+.devHotRow:not(.devHotHead) {
+	cursor: pointer;
+	border-radius: 4px;
+}
+
+.devHotRow:not(.devHotHead):hover {
+	background: var(--primary-hover);
+}
+
+.devHotHead {
+	font-weight: 600;
+	color: var(--secondary-text);
+	text-transform: uppercase;
+	font-size: 0.75em;
+	letter-spacing: 0.04em;
+	position: sticky;
+	top: 0;
+	background: var(--primary-bg);
+	z-index: 1;
+}
+
+.devHotName {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.devHotSelf {
+	color: var(--red);
+	font-weight: 600;
+}
+
+.devHotRank {
+	color: var(--secondary-text);
+	text-align: right;
+}
+
+.devTraceFlash {
+	animation: devTraceFlashAnim 2.4s ease-out;
+}
+
+@keyframes devTraceFlashAnim {
+	0% {
+		outline: 3px solid var(--link);
+		outline-offset: 2px;
+	}
+	70% {
+		outline: 3px solid var(--link);
+		outline-offset: 2px;
+	}
+	100% {
+		outline: 3px solid transparent;
+		outline-offset: 2px;
+	}
 }

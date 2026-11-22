@@ -8,6 +8,7 @@ export class DeveloperSettings {
 	cacheSourceMaps: boolean = false;
 	logBannedFields: boolean = false;
 	reportSystem = false;
+	apiInspector: boolean = false;
 
 	constructor(data: Partial<DeveloperSettings> = {}) {
 		Object.assign(this, data);

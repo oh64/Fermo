@@ -51,7 +51,6 @@ import {badgeArr} from "./Dbadges.js";
 import {Rights} from "../ui/rights.js";
 import {Contextmenu} from "../components/contextmenu.js";
 import {Sticker} from "./sticker.js";
-import {Hover} from "../components/hover.js";
 import {showChangelogPopup} from "../pages/changelog.js";
 import {AccountSwitcher} from "../utils/switcher.js";
 import {Favorites} from "./favorites.js";
@@ -80,6 +79,8 @@ import {
 import {initSentry, setSentryUser, captureException} from "../utils/sentry.js";
 import {recordGatewayRtt, recordGatewayDisconnect} from "../utils/perf.js";
 import {openUiGallery} from "./devGallery.js";
+import {recordGatewayEvent} from "./devtools/networkLog.js";
+import {openDevTools, registerDevToolsHotkey} from "./devTools.js";
 import {PromiseLock} from "../utils/promiseLock.js";
 import {CDNParams} from "../utils/cdnParams.js";
 import {isValidTemplateCode, parseHttpUrl, randomBase32} from "../utils/safety.js";
@@ -471,6 +472,7 @@ class Localuser {
 	}
 	onswap?: (l: Localuser) => void;
 	constructor(userinfo: Specialuser | -1) {
+		registerDevToolsHotkey(this);
 		//TODO get rid of this garbage
 		if (userinfo === -1) {
 			this.rights = new Rights("");
@@ -544,13 +546,21 @@ class Localuser {
 	}
 	trace: {trace: trace; time: Date}[] = [];
 	handleTrace(str: string[]) {
-		const json = str.map((_) => JSON.parse(_)) as trace[];
-		console.log(json);
+		let json: trace[];
+		try {
+			json = str.map((_) => JSON.parse(_)) as trace[];
+		} catch (e) {
+			console.warn("[trace] failed to parse", e);
+			return;
+		}
 		this.trace.push(
 			...json.map((trace) => {
 				return {trace, time: new Date()};
 			}),
 		);
+		if (this.trace.length > 200) {
+			this.trace.splice(0, this.trace.length - 200);
+		}
 	}
 	guildFolders: guildFolder[] = [];
 	unknownRead = new Map<string, readStateEntry>();
@@ -995,6 +1005,7 @@ class Localuser {
 		}
 		if (temp.d._trace) this.handleTrace(temp.d._trace);
 		if (getDeveloperSettings().gatewayLogging) console.debug(temp);
+		if (getDeveloperSettings().apiInspector) recordGatewayEvent(temp);
 		if (temp.s) this.lastSequence = temp.s;
 		if (temp.op === 9 && this.ws) {
 			this.errorBackoff = 0;
@@ -4466,6 +4477,19 @@ class Localuser {
 				SW.traceInit();
 			};
 
+			const box8 = devSettings.addCheckboxInput(I18n.devSettings.apiInspector(), () => {}, {
+				initState: getDeveloperSettings().apiInspector,
+			});
+			box8.onchange = (e) => {
+				const settings = getDeveloperSettings();
+				settings.apiInspector = e;
+				setDeveloperSettings(settings);
+			};
+
+			devSettings.addButtonInput("", I18n.devSettings.openDevTools(), () => {
+				openDevTools(this);
+			});
+
 			devSettings.addButtonInput("", I18n.devSettings.uiGallery(), () => {
 				openUiGallery(this);
 			});
@@ -4495,105 +4519,6 @@ class Localuser {
 				// @ts-ignore - chromium is smelly for not supporting the `forceGet` option (aka skip cache)
 				window.location.reload(true);
 			});
-		}
-
-		if (this.trace.length && getDeveloperSettings().showTraces) {
-			const traces = settings.addButton(I18n.localuser.trace(), {
-				noSubmit: true,
-			});
-			const traceArr = this.trace;
-
-			const sel = traces.addSelect(
-				"",
-				() => {},
-				this.trace.map((_) =>
-					I18n.trace.traces(
-						_.trace[0],
-						_.trace[1].micros / 1000 + "",
-						_.time.getHours() + ":" + _.time.getMinutes(),
-					),
-				),
-			);
-			function generateTraceHTML(trace: trace, indent: number): HTMLElement {
-				const div = document.createElement("div");
-				div.classList.add("traceDiv", "flexttb");
-
-				const head = document.createElement("div");
-				div.append(head);
-
-				const title = document.createElement("h3");
-				title.textContent = I18n.trace.totalTime(trace[1].micros / 1000 + "", trace[0]);
-				const indents = document.createElement("span");
-				indents.classList.add("visually-hidden");
-				indents.textContent = "  ".repeat(indent);
-				title.prepend(indents);
-				head.append(title);
-
-				if (!trace[1].calls) return div;
-
-				let objs: {name: string; val: traceObj}[] = [];
-				{
-					const names = trace[1].calls.filter((_) => typeof _ === "string");
-					const vals = trace[1].calls.filter((_) => _ instanceof Object);
-					let i = 0;
-					for (const name of names) {
-						const val = vals[i];
-						objs.push({name, val});
-						i++;
-					}
-				}
-
-				const bars = document.createElement("div");
-				bars.classList.add("flexltr", "traceBars");
-
-				const colors = ["red", "orange", "yellow", "lime", "blue", "indigo", "violet"];
-				let i = 0;
-				for (const thing of objs) {
-					const bar = document.createElement("div");
-					bar.style.setProperty(
-						"flex-grow",
-						Math.ceil((thing.val.micros / trace[1].micros) * 1000) + "",
-					);
-					bar.style.setProperty("background", colors[i % colors.length]);
-					bars.append(bar);
-					new Hover(I18n.trace.totalTime(thing.val.micros / 1000 + "", thing.name)).addEvent(bar);
-					i++;
-				}
-				const body = document.createElement("div");
-				div.append(body);
-				head.append(bars);
-				let dropped = false;
-				head.onclick = () => {
-					if (!trace[1].calls) return;
-					if (dropped) {
-						dropped = false;
-						body.innerHTML = "";
-						return;
-					}
-
-					let i = 0;
-					for (const obj of objs) {
-						body.append(generateTraceHTML([obj.name, obj.val], indent + 1));
-						i++;
-					}
-					dropped = true;
-				};
-
-				div.classList.add("dropDownTrace");
-				head.classList.add("traceHead");
-				return div;
-			}
-			const blank = document.createElement("div");
-			traces.addHTMLArea(blank);
-			const updateInfo = () => {
-				const trace = traceArr[sel.index];
-				blank.innerHTML = "";
-				blank.append(generateTraceHTML(trace.trace, 0));
-			};
-			sel.onchange = () => {
-				updateInfo();
-			};
-			updateInfo();
 		}
 
 		settings.addSection(sectionLabel("settingsCategories.user.instanceInfo", "Instance Info"));
