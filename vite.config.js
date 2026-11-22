@@ -7,7 +7,7 @@ const {version: FERMO_VERSION, release: FERMO_RELEASE} = getVersionInfo();
 
 const ROOT = import.meta.dirname;
 
-const LOCAL = "http://* ws://*"; // TODO: bleh
+const LOCAL = "http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*";
 const SECURITY_HEADERS = `/*
   Content-Security-Policy: default-src 'self' ${LOCAL}; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://js.hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https: ${LOCAL}; img-src 'self' data: blob: https: ${LOCAL}; media-src 'self' blob: https: ${LOCAL}; font-src 'self' data: https: ${LOCAL}; connect-src 'self' https: wss: ${LOCAL}; frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://*.hcaptcha.com https://newassets.hcaptcha.com ${LOCAL}; worker-src 'self' blob: ${LOCAL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self' ${LOCAL}
   X-Content-Type-Options: nosniff
