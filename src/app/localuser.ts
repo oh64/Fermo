@@ -5515,16 +5515,19 @@ class Localuser {
 			}
 		}
 
-		const addFavsEntry = async () => {
+		const addFavsEntry = () => {
 			const favs = this.favorites.favoriteGifs();
 			if (favs.length) {
-				favs.forEach(async (_) => (_.src = await this.refreshIfNeeded(_.src)));
-
 				const div = document.createElement("div");
 				div.classList.add("gifPreviewBox");
 				const img = document.createElement("img");
 				img.src = favs[0].src;
-				img.src = await this.refreshIfNeeded(img.src);
+				void this.refreshIfNeeded(img.src).then((url) => {
+					if (url !== img.src && img.isConnected) img.src = url;
+				});
+				favs.forEach((fav) => {
+					void this.refreshIfNeeded(fav.src).then((url) => (fav.src = url));
+				});
 				const title = document.createElement("span");
 				title.textContent = I18n.favoriteGifs();
 				div.append(img, title);
@@ -5560,7 +5563,7 @@ class Localuser {
 		};
 		const renderTrending = (provider: string, data: gifTrending) => {
 			gifbox.textContent = "";
-			void addFavsEntry();
+			addFavsEntry();
 			for (const category of data.categories) {
 				const div = document.createElement("div");
 				div.classList.add("gifPreviewBox");
