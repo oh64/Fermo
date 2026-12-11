@@ -6,7 +6,7 @@ const CHANGELOG_STORAGE_KEY = "fermoChangelogVersion";
 const CHANGELOG_IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)]+)\)/g;
 
 /* Increment this when updating CHANGELOG_CONTENT to show the popup again. */
-export const CHANGELOG_VERSION = 3;
+export const CHANGELOG_VERSION = 4;
 
 /**
  * Yo dev. here a smalli guidy
@@ -15,7 +15,21 @@ export const CHANGELOG_VERSION = 3;
  * - Public: ![Logo](/logo.svg)
  * - Bundled: ![Preview](./changelog/preview.png) -> place files in src/public/assets/changelog/
  */
-export const CHANGELOG_CONTENT = `# Fermo 1.0.0
+export const CHANGELOG_CONTENT = `# Fermo 1.1.1
+Whoa! It's been a while since the last changelog!
+Fermo has improved a lot!
+
+You can now import and manage themes?!
+Head over to Fermo's Application Settings, and there you go! You can import, create, and manage your themes, and even customize the layout to make Fermo look and feel exactly the way you want!
+![themes](./changelog/themes-settings.webp)
+
+You can also choose to load media from other servers only after clicking on it, if you want some extra privacy (Spacebar doesn't proxy embeds or remote images)!
+
+We've also fixed a lot of things to improve your safety and overall experience.
+
+And for developers who want to work on Fermo or the Spacebar server, head over to **Developer Settings**. You might like the last button! :D
+
+# Fermo 1.0.0
 
 Our first numbered release.
 
