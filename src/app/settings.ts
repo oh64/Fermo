@@ -229,15 +229,6 @@ export class Buttons implements OptionsElement<unknown> {
 			buttonTable.classList.add("flexltr");
 		}
 		if (this.sectionHeaders.size) {
-			const fb = document.createElement("a");
-			fb.textContent = "Give feedback about this design";
-			fb.href = "https://forms.sovrahi.com/index.php/861742?lang=en";
-			fb.target = "_blank";
-			fb.rel = "noopener noreferrer";
-			fb.classList.add("settingsFeedback");
-			buttonTable.append(fb);
-		}
-		if (this.sectionHeaders.size) {
 			const sections = this._sectionNames();
 			for (const name of sections) {
 				const header = this.makeSectionHeaderHTML(name);
@@ -1101,6 +1092,14 @@ class FileInput implements OptionsElement<FileList | null | undefined> {
 }
 class ImageInput extends FileInput {
 	img: HTMLElement;
+	hasimg = false;
+	private imgTag!: HTMLImageElement;
+	private genImgFn!: () => void;
+	setImage(src: string): void {
+		this.imgTag.src = src;
+		this.hasimg = true;
+		this.genImgFn();
+	}
 	constructor(
 		label: string,
 		onSubmit: (str: FileList | null) => void,
@@ -1110,7 +1109,7 @@ class ImageInput extends FileInput {
 		super(label, onSubmit, owner, {clear});
 
 		console.log(initImg);
-		let hasimg = "" !== initImg;
+		this.hasimg = "" !== initImg;
 		const input = document.createElement("input");
 		input.type = "file";
 		this.input = new WeakRef(input);
@@ -1127,7 +1126,7 @@ class ImageInput extends FileInput {
 			}
 			this.value = null;
 			this.owner.changed();
-			hasimg = false;
+			this.hasimg = false;
 			genImg();
 		};
 		this.clearbutton = button;
@@ -1154,7 +1153,7 @@ class ImageInput extends FileInput {
 				if (!res) return;
 				if (typeof res !== "string") return;
 				img.src = res;
-				hasimg = true;
+				this.hasimg = true;
 				genImg();
 			};
 			reader.readAsDataURL(file);
@@ -1164,8 +1163,8 @@ class ImageInput extends FileInput {
 		const span = document.createElement("span");
 		span.textContent = I18n.settings.img();
 		const genImg = () => {
-			console.warn(hasimg);
-			if (hasimg) {
+			console.warn(this.hasimg);
+			if (this.hasimg) {
 				div.append(img);
 				span.remove();
 			} else {
@@ -1180,6 +1179,8 @@ class ImageInput extends FileInput {
 		if (objectFit) img.style.objectFit = objectFit;
 		console.warn(objectFit);
 		this.img = div;
+		this.imgTag = img;
+		this.genImgFn = genImg;
 		div.onclick = () => {
 			input.click();
 		};
@@ -1324,13 +1325,16 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 		const input = this.input;
 		const queryInstance = new URLSearchParams(window.location.search).get("instance");
 		input.value = this.instance || queryInstance || "spacebar.chat";
-		input.readOnly = !!queryInstance;
-		console.log("read only", input.readOnly, window.location.search);
 		input.type = "search";
 		input.setAttribute("list", "instances");
-		div.append(input);
+		const warning = document.createElement("span");
+		warning.classList.add("verify", "instanceWarning");
+		this.warningElm = warning;
+		div.append(input, warning);
 		let cur = 0;
 		input.onkeyup = async () => {
+			this.updateWarning();
+			this.updateHostDisplay();
 			const thiscur = ++cur;
 			await new Promise((res) => setTimeout(res, 500));
 			if (thiscur === cur) {
@@ -1340,14 +1344,50 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 
 		InstancePicker.picker = this;
 		InstancePicker.genDataList();
+		this.updateWarning();
+		this.updateHostDisplay();
 
 		return div;
 	}
 	button?: HTMLButtonElement;
 	input = document.createElement("input");
+	warningElm?: HTMLElement;
+	hostDisplay?: HTMLElement;
+	updateWarning() {
+		const elm = this.warningElm;
+		if (!elm) return;
+		const value = this.input.value.trim();
+		if (!value || !isInstanceListLoaded()) {
+			elm.textContent = "";
+			return;
+		}
+		const known = getInstances().some((instance) => {
+			const url = instance.url || instance.urls?.wellknown;
+			return !!url && url.toLowerCase() === value.toLowerCase();
+		});
+		elm.textContent = known ? "" : I18n.instanceUnknownWarning(value);
+	}
+	updateHostDisplay() {
+		if (!this.hostDisplay) return;
+		const value = this.input.value.trim();
+		let shown = value;
+		if (value) {
+			try {
+				const url = new URL(/^https?:\/\//.test(value) ? value : `https://${value}`);
+				shown = url.host;
+			} catch {
+				shown = value;
+			}
+		}
+		this.hostDisplay.textContent = shown;
+	}
 	async validate() {
 		const validation = ++this.validation;
 		const urls = await checkInstance(this.input.value, this.verify, this.button);
+		if (validation === this.validation) {
+			this.updateWarning();
+			this.updateHostDisplay();
+		}
 		if (validation === this.validation && urls) {
 			this.onchange(urls);
 		}
@@ -1390,6 +1430,8 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 			(defaultInstance ? getInstanceUrl(defaultInstance) : undefined);
 		if (picker && value) {
 			picker.input.value = value;
+			picker.updateWarning();
+			picker.updateHostDisplay();
 			if (picker.button) {
 				picker.validate();
 			}
@@ -2027,6 +2069,13 @@ async function handle2fa(json: any, api: string): Promise<false | any> {
 					},
 				);
 				form.addTitle(I18n["2faCode"]());
+				let serverHost = "";
+				try {
+					serverHost = new URL(api).host;
+				} catch {}
+				if (serverHost) {
+					form.addText(serverHost);
+				}
 				form.addPreprocessor((e) => {
 					//@ts-ignore
 					e.ticket = json.ticket;

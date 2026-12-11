@@ -167,9 +167,7 @@ async function checkCache(): Promise<boolean> {
 
 		if (lastcache === text) return false;
 
-		const reachableClients = await (
-			self as unknown as ServiceWorkerGlobalScope
-		).clients.matchAll({
+		const reachableClients = await (self as unknown as ServiceWorkerGlobalScope).clients.matchAll({
 			type: "window",
 			includeUncontrolled: true,
 		});
@@ -464,6 +462,11 @@ function listenToPort(port: MessagePort) {
 					res(data.url);
 					promURLMap.delete(data.oldurl);
 				}
+				break;
+			}
+			case "clearCdnCache": {
+				void caches.delete("cdn");
+				break;
 			}
 		}
 	};

@@ -545,7 +545,9 @@ class Message extends SnowFlake {
 			} else if (thing === "content") {
 				const newContent = messagejson[thing] || "";
 				const previousContent = this.content?.rawString;
-				this.content = new MarkDown(newContent, this.channel);
+				this.content = new MarkDown(newContent, this.channel, {
+					mentionEveryone: () => this.mention_everyone,
+				});
 				if (previousContent !== undefined && previousContent !== newContent) {
 					SovrahiService.invalidateTranslation(this.id);
 					this.translation = undefined;
@@ -623,10 +625,12 @@ class Message extends SnowFlake {
 	canDelete() {
 		return this.channel.hasPermission("MANAGE_MESSAGES") || this.author === this.localuser.user;
 	}
-    canRemoveEmbeds() {
-        return false
+	canRemoveEmbeds() {
+		return false;
 		if (!this.embeds.length) return false;
-		return this.author.id === this.localuser.user.id || this.channel.hasPermission("MANAGE_MESSAGES");
+		return (
+			this.author.id === this.localuser.user.id || this.channel.hasPermission("MANAGE_MESSAGES")
+		);
 	}
 	async removeEmbeds() {
 		const flags = this.flags | (1 << 2);

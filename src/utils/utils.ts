@@ -39,6 +39,18 @@ export async function setTheme(theme?: string) {
 	document.body.className = (theme || prefs.theme) + "-theme";
 	console.log(theme);
 }
+
+export function applySidebarSides(prefs: {
+	guildListSide: string;
+	channelListSide: string;
+	memberListSide?: string;
+}) {
+	const page = document.getElementById("page");
+	if (!page) return;
+	page.classList.toggle("guildsRight", prefs.guildListSide === "right");
+	page.classList.toggle("channelsRight", prefs.channelListSide === "right");
+	page.classList.toggle("membersLeft", prefs.memberListSide === "left");
+}
 export function getBulkUsers() {
 	const json = getUserInfos();
 	apiDoms.clear();
@@ -86,6 +98,28 @@ export function setDefaults() {
 	setUserInfos(userinfos);
 }
 setDefaults();
+const removedUids = new Set<string>();
+export function markUserRemoved(uid: string): void {
+	removedUids.add(uid);
+}
+export function isUserRemoved(uid: string): boolean {
+	return removedUids.has(uid);
+}
+function purgeAccountDrafts(uid: string): void {
+	try {
+		const raw = localStorage.getItem("channelDraftsV1");
+		if (!raw) return;
+		const parsed = JSON.parse(raw) as Record<string, string>;
+		let changed = false;
+		for (const key of Object.keys(parsed)) {
+			if (key.startsWith(uid + ":")) {
+				delete parsed[key];
+				changed = true;
+			}
+		}
+		if (changed) localStorage.setItem("channelDraftsV1", JSON.stringify(parsed));
+	} catch {}
+}
 export class Specialuser {
 	serverurls: InstanceUrls;
 	email: string;
@@ -147,9 +181,12 @@ export class Specialuser {
 			}
 		}
 		this.remove();
+		SW.postMessage({code: "clearCdnCache"});
 		return true;
 	}
 	remove() {
+		markUserRemoved(this.uid);
+		purgeAccountDrafts(this.uid);
 		updateUserInfos((info) => {
 			delete info.users[this.uid];
 			if (info.currentuser === this.uid) {
@@ -186,6 +223,9 @@ export class Specialuser {
 	proxySave(e: Object) {
 		return new Proxy(e, {
 			set: (target, p, newValue, receiver) => {
+				if (typeof p === "string" && p === "__proto__") {
+					return true;
+				}
 				const bool = Reflect.set(target, p, newValue, receiver);
 				try {
 					this.updateLocal();
@@ -196,6 +236,10 @@ export class Specialuser {
 				return bool;
 			},
 			get: (target, p, receiver) => {
+				if (typeof p === "string" && !Object.prototype.hasOwnProperty.call(target, p)) {
+					if (p === "__proto__") return undefined;
+					return Reflect.get(target, p, receiver);
+				}
 				const value = Reflect.get(target, p, receiver) as unknown;
 				if (value instanceof Object) {
 					return this.proxySave(value);
@@ -226,6 +270,7 @@ export class Specialuser {
 		return this.json;
 	}
 	updateLocal() {
+		if (isUserRemoved(this.uid)) return;
 		updateUserInfos((info) => {
 			info.users[this.uid] = this.toJSON();
 		});
@@ -1079,8 +1124,7 @@ export class SW {
 	}
 
 	static sendToWorker(message: messageTo): boolean {
-		const target =
-			navigator.serviceWorker.controller ?? SW.registration?.active ?? SW.worker;
+		const target = navigator.serviceWorker.controller ?? SW.registration?.active ?? SW.worker;
 		if (!target) return false;
 		target.postMessage(message);
 		return true;
@@ -1185,16 +1229,12 @@ export class SW {
 		if (!("serviceWorker" in navigator)) return;
 
 		if (import.meta.env.DEV) {
-			console.info(
-				"[SW] not registered in dev :D Use a production build.",
-			);
+			console.info("[SW] not registered in dev :D Use a production build.");
 			return;
 		}
 
 		if (getLocalSettings().serviceWorkerMode == ServiceWorkerMode.Unregistered) {
-			console.info(
-				"[SW] not registering, serviceWorkerMode is 'unregistered' in localSettings",
-			);
+			console.info("[SW] not registering, serviceWorkerMode is 'unregistered' in localSettings");
 			return;
 		}
 		await this.register();

@@ -8,6 +8,7 @@ import {ImagesDisplay} from "../components/disimg.js";
 import {File} from "./file.js";
 import {CDNParams} from "../utils/cdnParams.js";
 import {originMatches, parseHttpUrl} from "../utils/safety.js";
+import {gateOrLoad, mediaGate} from "../utils/mediaGate.js";
 
 class Embed {
 	type: string;
@@ -103,16 +104,19 @@ class Embed {
 				const img = document.createElement("img");
 				img.classList.add("authorEmbedImg");
 				const iconsrc = this.json.author.proxy_icon_url || this.json.author.icon_url;
-				this.localuser.refreshIfNeeded(iconsrc).then((url) => {
-					if (this.json.author) this.json.author.icon_url = url;
-					img.src = url;
-				});
-				authorline.append(img);
+				authorline.append(
+					gateOrLoad(img, iconsrc, this.localuser.info, () => {
+						this.localuser.refreshIfNeeded(iconsrc).then((url) => {
+							if (this.json.author) this.json.author.icon_url = url;
+							img.src = url;
+						});
+					}),
+				);
 			}
 			const a = this.json.author.url ? document.createElement("a") : document.createElement("span");
 			a.textContent = this.json.author.name as string;
 			if (this.json.author.url) {
-				MarkDown.safeLink(a, this.json.author.url);
+				MarkDown.safeLink(a, this.json.author.url, this.localuser, true);
 				a.classList.add("username");
 			}
 
@@ -123,7 +127,7 @@ class Embed {
 			const title = document.createElement("a");
 			title.append(new MarkDown(this.json.title, this.channel).makeHTML());
 			if (this.json.url) {
-				MarkDown.safeLink(title, this.json.url);
+				MarkDown.safeLink(title, this.json.url, this.localuser, true);
 			}
 			title.classList.add("embedtitle");
 			embed.append(title);
@@ -161,21 +165,27 @@ class Embed {
 				img.height = this.json.image.height;
 			}
 			const imagesrc = this.json.image.proxy_url || this.json.image.url;
-			this.localuser.refreshIfNeeded(imagesrc).then((url) => {
-				img.src = url;
-			});
-			embed.append(img);
+			embed.append(
+				gateOrLoad(img, imagesrc, this.localuser.info, () => {
+					this.localuser.refreshIfNeeded(imagesrc).then((url) => {
+						img.src = url;
+					});
+				}),
+			);
 		}
 		if (this.json.footer || this.json.timestamp) {
 			const footer = document.createElement("div");
 			if (this.json?.footer?.icon_url) {
 				const img = document.createElement("img");
 				const iconsrc = this.json.footer.proxy_icon_url || this.json.footer.icon_url;
-				this.localuser.refreshIfNeeded(iconsrc).then((url) => {
-					img.src = url;
-				});
 				img.classList.add("embedicon");
-				footer.append(img);
+				footer.append(
+					gateOrLoad(img, iconsrc, this.localuser.info, () => {
+						this.localuser.refreshIfNeeded(iconsrc).then((url) => {
+							img.src = url;
+						});
+					}),
+				);
 			}
 			if (this.json?.footer?.text) {
 				const span = document.createElement("span");
@@ -199,66 +209,77 @@ class Embed {
 	generateImage() {
 		const div = document.createElement("div");
 		div.classList.add("messageimgdiv");
-		const img = createImg(this.json.thumbnail.proxy_url);
-		img.classList.add("messageimg");
-		img.style.height = "auto";
-		img.onclick = () => {
-			const full = new ImagesDisplay([
-				new File(
-					{
-						id: "",
-						filename: "",
-						url: this.json.thumbnail.proxy_url,
-						size: -1,
-						content_type: "image/",
-					},
-					null,
-				),
-			]);
-			full.show();
-		};
-		let thumbW = this.json.thumbnail.width;
-		let thumbH = this.json.thumbnail.height;
-		if (thumbW) {
-			let scale = 1;
-			const max = 96 * 3;
-			scale = Math.max(scale, thumbW / max);
-			scale = Math.max(scale, thumbH / max);
-			thumbW /= scale;
-			thumbH /= scale;
-		}
-		img.style.width = thumbW + "px";
-		console.log(this.json, "Image fix");
-
-		img.isAnimated().then((animated) => {
-			if (!animated || !this.owner) return;
-			const url =
-				new URL(this.json.thumbnail.url).origin + new URL(this.json.thumbnail.url).pathname;
-			const span = document.createElement("span");
-			span.classList.add("svg-gifstar");
-			if (this.owner.localuser.favorites.hasGif(url)) {
-				span.classList.add("favorited");
-			}
-			div.append(span);
-
-			span.onclick = () => {
-				if (!this.owner) return;
-				const fav = this.owner.localuser.favorites;
-
-				if (fav.hasGif(url)) {
-					span.classList.remove("favorited");
-					fav.unfavoriteGif(url);
-				} else {
-					span.classList.add("favorited");
-					fav.favoriteGif(url, {
-						src: url,
-						width: this.json.thumbnail.width,
-						height: this.json.thumbnail.height,
-					});
-				}
+		const src = this.json.thumbnail.proxy_url;
+		const build = () => {
+			const img = createImg(src);
+			img.classList.add("messageimg");
+			img.style.height = "auto";
+			img.onclick = () => {
+				const full = new ImagesDisplay([
+					new File(
+						{
+							id: "",
+							filename: "",
+							url: this.json.thumbnail.proxy_url,
+							size: -1,
+							content_type: "image/",
+						},
+						null,
+					),
+				]);
+				full.show();
 			};
+			let thumbW = this.json.thumbnail.width;
+			let thumbH = this.json.thumbnail.height;
+			if (thumbW) {
+				let scale = 1;
+				const max = 96 * 3;
+				scale = Math.max(scale, thumbW / max);
+				scale = Math.max(scale, thumbH / max);
+				thumbW /= scale;
+				thumbH /= scale;
+			}
+			img.style.width = thumbW + "px";
+			console.log(this.json, "Image fix");
+
+			img.isAnimated().then((animated) => {
+				if (!animated || !this.owner) return;
+				const url =
+					new URL(this.json.thumbnail.url).origin + new URL(this.json.thumbnail.url).pathname;
+				const span = document.createElement("span");
+				span.classList.add("svg-gifstar");
+				if (this.owner.localuser.favorites.hasGif(url)) {
+					span.classList.add("favorited");
+				}
+				div.append(span);
+
+				span.onclick = () => {
+					if (!this.owner) return;
+					const fav = this.owner.localuser.favorites;
+
+					if (fav.hasGif(url)) {
+						span.classList.remove("favorited");
+						fav.unfavoriteGif(url);
+					} else {
+						span.classList.add("favorited");
+						fav.favoriteGif(url, {
+							src: url,
+							width: this.json.thumbnail.width,
+							height: this.json.thumbnail.height,
+						});
+					}
+				};
+			});
+			return img;
+		};
+		const gate = mediaGate(src, this.localuser.info, (box) => {
+			box.replaceWith(build());
 		});
-		div.append(img);
+		if (gate) {
+			div.append(gate);
+		} else {
+			div.append(build());
+		}
 		return div;
 	}
 	generateLink() {
@@ -269,7 +290,7 @@ class Embed {
 		if (this.json.url && this.json.title) {
 			const td = document.createElement("td");
 			const a = document.createElement("a");
-			MarkDown.safeLink(a, this.json.url);
+			MarkDown.safeLink(a, this.json.url, this.localuser, true);
 			a.textContent = this.json.title;
 			a.classList.add("embedtitle");
 			td.append(a);
@@ -286,8 +307,8 @@ class Embed {
 					]);
 					full.show();
 				};
-				img.src = this.json.thumbnail.proxy_url;
-				td.append(img);
+				const thumbSrc = this.json.thumbnail.proxy_url;
+				td.append(gateOrLoad(img, thumbSrc, this.localuser.info, () => (img.src = thumbSrc)));
 			}
 			trtop.append(td);
 		}
@@ -448,7 +469,7 @@ class Embed {
 		}
 		const a = document.createElement("a");
 		if (this.json.url && this.json.url) {
-			MarkDown.safeLink(a, this.json.url);
+			MarkDown.safeLink(a, this.json.url, this.localuser, true);
 			a.textContent = this.json.title || this.json.url;
 			a.classList.add("embedtitle");
 			div.append(a);
@@ -497,8 +518,8 @@ class Embed {
 					full.show();
 				};
 			}
-			img.src = this.json.thumbnail.proxy_url || this.json.thumbnail.url;
-			div.append(img);
+			const thumbSrc = this.json.thumbnail.proxy_url || this.json.thumbnail.url;
+			div.append(gateOrLoad(img, thumbSrc, this.localuser.info, () => (img.src = thumbSrc)));
 		}
 		colordiv.append(div);
 		return colordiv;

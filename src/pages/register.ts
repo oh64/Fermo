@@ -1,5 +1,6 @@
 import {I18n} from "../i18n.js";
 import {Specialuser, adduser, getInstanceUrls} from "../utils/utils.js";
+import type {InstanceUrls} from "../utils/utils.js";
 import {makeLogin} from "./login.js";
 import {MarkDown} from "../app/markdown.js";
 import {Dialog, FormError} from "../app/settings.js";
@@ -27,11 +28,11 @@ export async function makeRegister(
 		(res) => {
 			if ("token" in res && typeof res.token == "string") {
 				const u = adduser({
-					serverurls: getInstanceUrls(),
+					serverurls: submittedUrls ?? getInstanceUrls(),
 					email: email.value,
 					token: res.token,
 				});
-				u.username = user.value;
+				u.username = submittedName ?? user.value;
 				if (handle) {
 					dialog.hide();
 					handle(u);
@@ -66,6 +67,8 @@ export async function makeRegister(
 	const p2 = form.addTextInput(I18n.htmlPages.pw2Field(), "password2", {password: true});
 
 	form.addDateInput(I18n.htmlPages.dobField(), "date_of_birth");
+	let submittedName: string | undefined;
+	let submittedUrls: InstanceUrls | null | undefined;
 	form.addPreprocessor((e) => {
 		if (p1.value !== p2.value) {
 			throw new FormError(p2, I18n.localuser.PasswordsNoMatch());
@@ -77,6 +80,8 @@ export async function makeRegister(
 		if (!check.checked) throw new FormError(checkbox, I18n.register.tos());
 		//@ts-expect-error it's there
 		e.consent = check.checked;
+		submittedName = user.value;
+		submittedUrls = getInstanceUrls();
 	});
 	const toshtml = document.createElement("div");
 	const md = document.createElement("span");

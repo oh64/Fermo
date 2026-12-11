@@ -78,9 +78,17 @@ describe("Markdown link parsing", () => {
 		expect(link.title).toContain("https://example.com/projects/fermo/");
 	});
 
-	it("sets href for trusted hosts", () => {
+	it("masked links confirm even for trusted hosts (no direct href)", () => {
 		MarkDown.trustedDomains.add("example.com");
 		const html = new MarkDown("[x](https://example.com/path)").makeHTML();
+		const a = html.querySelector("a") as HTMLAnchorElement;
+		expect(a?.getAttribute("href")).toBeNull();
+		MarkDown.trustedDomains.delete("example.com");
+	});
+
+	it("autolinked URLs keep the plain href for trusted hosts", () => {
+		MarkDown.trustedDomains.add("example.com");
+		const html = new MarkDown("https://example.com/path").makeHTML();
 		const a = html.querySelector("a") as HTMLAnchorElement;
 		expect(a?.getAttribute("href")).toBe("https://example.com/path");
 		MarkDown.trustedDomains.delete("example.com");

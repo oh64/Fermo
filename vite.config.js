@@ -101,6 +101,7 @@ function generateBuildFiles() {
 		resolve(distDir, "_redirects"),
 		`/channels/* /app 200
 /invite/* /invite 200
+/quickcss /quickcss 200
 /template/* /template 200`,
 	);
 
@@ -123,6 +124,8 @@ const rewriteAppPaths = (req) => {
 		req.url = "/app.html";
 	} else if (matches("/invite")) {
 		req.url = "/invite.html";
+	} else if (matches("/quickcss")) {
+		req.url = "/quickcss.html";
 	} else if (matches("/template")) {
 		req.url = "/template.html";
 	}
@@ -167,6 +170,7 @@ export default defineConfig({
 				login: resolve(ROOT, "src/login.html"),
 				register: resolve(ROOT, "src/register.html"),
 				invite: resolve(ROOT, "src/invite.html"),
+				quickcss: resolve(ROOT, "src/quickcss.html"),
 				reset: resolve(ROOT, "src/reset.html"),
 				template: resolve(ROOT, "src/template.html"),
 				404: resolve(ROOT, "src/404.html"),

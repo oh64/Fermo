@@ -3,7 +3,13 @@ import {Channel} from "./channel.js";
 import {Message} from "./message.js";
 import {Localuser} from "./localuser.js";
 import {User} from "./user.js";
-import {channeljson, dirrectjson, memberjson, messageCreateJson, readyjson} from "../ui/jsontypes.js";
+import {
+	channeljson,
+	dirrectjson,
+	memberjson,
+	messageCreateJson,
+	readyjson,
+} from "../ui/jsontypes.js";
 import {Permissions} from "../ui/permissions.js";
 import {SnowFlake} from "../ui/snowflake.js";
 import {Contextmenu} from "../components/contextmenu.js";

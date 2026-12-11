@@ -54,7 +54,13 @@ export type FromWorker =
 	| {type: "children"; id: number; path: number[]; offset: number; nodes: NodeDesc[]; total: number}
 	| {type: "subtreeJson"; id: number; text: string; truncated: boolean}
 	| {type: "hotspots"; id: number; items: Hotspot[]; total: number}
-	| {type: "find"; id: number; match: {name: string; path: number[]} | null; seen: number; total: number}
+	| {
+			type: "find";
+			id: number;
+			match: {name: string; path: number[]} | null;
+			seen: number;
+			total: number;
+	  }
 	| {type: "subtree"; id: number; nodes: FlatNode[]; truncated: boolean}
 	| {type: "error"; id: number; message: string};
 
@@ -195,7 +201,10 @@ function findNodeList(json: unknown): unknown[] | undefined {
 		return json;
 	}
 	if (isPlainObject(json)) {
-		return findArray(json, ENVELOPE_KEYS) ?? (isPlainObject(json.d) ? findArray(json.d, ENVELOPE_KEYS) : undefined);
+		return (
+			findArray(json, ENVELOPE_KEYS) ??
+			(isPlainObject(json.d) ? findArray(json.d, ENVELOPE_KEYS) : undefined)
+		);
 	}
 	return undefined;
 }
@@ -231,9 +240,7 @@ export function extractTraceArray(json: unknown): ExtractResult {
 
 function isTimingObj(value: unknown): value is traceObj {
 	return (
-		typeof value === "object" &&
-		value !== null &&
-		typeof (value as traceObj).micros === "number"
+		typeof value === "object" && value !== null && typeof (value as traceObj).micros === "number"
 	);
 }
 

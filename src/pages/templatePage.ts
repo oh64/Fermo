@@ -1,6 +1,7 @@
 import {I18n} from "../i18n.js";
 import {templateSkim} from "../ui/jsontypes.js";
 import {findJoinableAccounts} from "../utils/instanceJoin.js";
+import {isValidTemplateCode} from "../utils/safety.js";
 if (window.location.pathname.startsWith("/template"))
 	(async () => {
 		const well = new URLSearchParams(window.location.search).get("instance");
@@ -11,6 +12,7 @@ if (window.location.pathname.startsWith("/template"))
 		}
 
 		const code = window.location.pathname.split("/")[2];
+		if (!isValidTemplateCode(code)) return;
 
 		fetch(`${urls!.api}/guilds/templates/${code}`, {
 			method: "GET",

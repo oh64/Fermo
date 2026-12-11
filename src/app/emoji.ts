@@ -383,10 +383,7 @@ class Emoji {
 
 		let isFirst = true;
 		if (localuser) {
-			[
-				localuser.focusGuild,
-				...localuser.guilds.filter((guild) => guild !== localuser.focusGuild),
-			]
+			[localuser.focusGuild, ...localuser.guilds.filter((guild) => guild !== localuser.focusGuild)]
 				.filter((_) => _ !== undefined)
 				.filter((guild) => guild.id != "@me" && guild.emojis.length > 0)
 				.forEach((guild) => {

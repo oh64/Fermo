@@ -1,5 +1,6 @@
 import {I18n} from "../i18n.js";
 import {getViewportHeight, getViewportWidth, removeAni} from "../utils/utils.js";
+import {applyPalette, GIFEncoder, quantize} from "gifenc";
 
 const MIN_SIZE = 12;
 const BUTTON_BAR = 140;
@@ -10,6 +11,84 @@ type DragMode = Handle | "move" | "new";
  * An image crop editor shown as a full screen overlay.
  */
 export class ImageCropper {
+	static async cropGif(
+		file: globalThis.File,
+		crop: {x: number; y: number; width: number; height: number},
+	): Promise<globalThis.File> {
+		const decoder = new ImageDecoder({data: await file.arrayBuffer(), type: file.type});
+		await decoder.tracks.ready;
+		const track = decoder.tracks[0];
+		if (!track) throw new Error("The gif has no frames");
+		const frameCount = track.frameCount;
+		if (!frameCount) throw new Error("The gif has no frames");
+		//ImageTrack uses -1 for infinite, gifenc uses -1 for once and 0 for forever
+		const sourceRepeat = track.repetitionCount;
+		const repeat = sourceRepeat === -1 ? 0 : sourceRepeat === 0 ? -1 : sourceRepeat;
+		const canvas = document.createElement("canvas");
+		canvas.width = crop.width;
+		canvas.height = crop.height;
+		const ctx = canvas.getContext("2d", {willReadFrequently: true}) as CanvasRenderingContext2D;
+		const gif = GIFEncoder();
+		try {
+			for (let frame = 0; frame < frameCount; frame++) {
+				const {image} = await decoder.decode({frameIndex: frame});
+				try {
+					ctx.clearRect(0, 0, crop.width, crop.height);
+					ctx.drawImage(
+						image,
+						crop.x,
+						crop.y,
+						crop.width,
+						crop.height,
+						0,
+						0,
+						crop.width,
+						crop.height,
+					);
+					const data = ctx.getImageData(0, 0, crop.width, crop.height);
+					//VideoFrame durations are in microseconds, gifs can't go under 20ms
+					const delay = Math.max(20, Math.round((image.duration ?? 100000) / 1000));
+					const pixels = data.data;
+					let hasAlpha = false;
+					for (let pixel = 3; pixel < pixels.length; pixel += 4) {
+						if (pixels[pixel] !== 255) {
+							hasAlpha = true;
+							break;
+						}
+					}
+					if (hasAlpha) {
+						const format = "rgba4444" as const;
+						const palette = quantize(pixels, 256, {format, oneBitAlpha: true});
+						const index = applyPalette(pixels, palette, format);
+						const transparentIndex = palette.findIndex((color) => color[3] === 0);
+						gif.writeFrame(index, crop.width, crop.height, {
+							palette,
+							delay,
+							repeat,
+							transparent: transparentIndex >= 0,
+							transparentIndex: transparentIndex < 0 ? 0 : transparentIndex,
+						});
+					} else {
+						const palette = quantize(pixels, 256);
+						const index = applyPalette(pixels, palette);
+						gif.writeFrame(index, crop.width, crop.height, {palette, delay, repeat});
+					}
+				} finally {
+					image.close();
+				}
+				//Give the browser a tick between frames so the tab doesn't lock up
+				await new Promise((res) => setTimeout(res));
+			}
+		} finally {
+			decoder.close();
+		}
+		gif.finish();
+		const bytes = new Uint8Array(gif.bytesView());
+		const dot = file.name.lastIndexOf(".");
+		const base = dot > 0 ? file.name.slice(0, dot) : file.name;
+		return new globalThis.File([bytes], `${base}.gif`, {type: "image/gif"});
+	}
+
 	/**
 	 * Asks the user to cut a region out of the given image.
 	 * @returns the cropped file, the original file if the user chose not to
@@ -34,6 +113,9 @@ export class ImageCropper {
 		background.classList.add("background", "cropBackground");
 		background.style.zIndex = "250";
 		background.tabIndex = 0;
+
+		const modal = document.createElement("div");
+		modal.classList.add("cropModal");
 
 		const area = document.createElement("div");
 		area.classList.add("cropArea");
@@ -179,7 +261,7 @@ export class ImageCropper {
 		const confirm = document.createElement("button");
 		confirm.textContent = I18n.crop.confirm();
 		confirm.classList.add("cropConfirm");
-		confirm.onclick = () => {
+		confirm.onclick = async () => {
 			const scale = natW / (area.clientWidth || natW);
 			const x = clamp(Math.round(rect.x * scale), natW);
 			const y = clamp(Math.round(rect.y * scale), natH);
@@ -189,11 +271,18 @@ export class ImageCropper {
 				close(file);
 				return;
 			}
+			if (file.type === "image/gif" && "ImageDecoder" in globalThis) {
+				try {
+					close(await ImageCropper.cropGif(file, {x, y, width, height}));
+				} catch {
+					close(file);
+				}
+				return;
+			}
 			const canvas = document.createElement("canvas");
 			canvas.width = width;
 			canvas.height = height;
 			canvas.getContext("2d")?.drawImage(img, x, y, width, height, 0, 0, width, height);
-			// gifs would lose their animation
 			const type =
 				file.type === "image/jpeg" || file.type === "image/webp" ? file.type : "image/png";
 			canvas.toBlob(
@@ -209,16 +298,14 @@ export class ImageCropper {
 			);
 		};
 		buttons.append(cancel, skip, confirm);
-		background.append(area, buttons);
+		modal.append(area, buttons);
+		background.append(modal);
 		document.body.append(background);
 		background.focus();
 		background.onkeydown = (e) => {
 			if (e.key !== "Escape") return;
 			e.stopImmediatePropagation();
 			close(null);
-		};
-		background.onclick = (e) => {
-			if (e.target === background) close(null);
 		};
 		return done;
 	}

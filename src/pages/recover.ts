@@ -4,6 +4,15 @@ import {readStorageJson} from "../utils/storage/json.js";
 await I18n.done;
 const info: {api?: string} = readStorageJson("instanceinfo", {});
 
+function recoveryHost(): string {
+	if (!info.api) return "";
+	try {
+		return new URL(info.api).host;
+	} catch {
+		return "";
+	}
+}
+
 let recoveryToken: string | undefined = undefined;
 
 function makeMenu2(email: string | void) {
@@ -13,6 +22,10 @@ function makeMenu2(email: string | void) {
 	}
 	const d2 = new Dialog("");
 	d2.options.addTitle(I18n.login.recovery());
+	const host = recoveryHost();
+	if (host) {
+		d2.options.addText(I18n.recoveryServer(host));
+	}
 	const headers = {
 		"Content-Type": "application/json",
 	};
@@ -51,6 +64,10 @@ function makeMenu2(email: string | void) {
 function makeMenu1() {
 	const d = new Dialog("");
 	d.options.addTitle(I18n.login.recovery());
+	const host = recoveryHost();
+	if (host) {
+		d.options.addText(I18n.recoveryServer(host));
+	}
 	let area: HTMLElement | undefined = undefined;
 	const opt = d.float.options.addForm(
 		"",

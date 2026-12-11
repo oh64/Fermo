@@ -1,13 +1,15 @@
 import {I18n} from "../i18n.js";
-import {removeAni} from "../utils/utils.js";
+import {isMobileLayout, removeAni} from "../utils/utils.js";
 import {getDeveloperSettings} from "../utils/storage/devSettings.js";
 import {renderNetworkTab} from "./devtools/networkTab.js";
 import {renderTracesTab} from "./devtools/tracesTab.js";
+import {renderToolsTab} from "./devtools/toolsTab.js";
+import {buildUiGalleryView} from "./devGallery.js";
 import type {Localuser} from "./localuser.js";
 
-export type DevToolsTab = "network" | "traces";
+export type DevToolsTab = "network" | "traces" | "showcase" | "tools";
 
-type TabView = {element: HTMLElement; destroy: () => void};
+export type TabView = {element: HTMLElement; destroy: () => void};
 
 let hideOpenOverlay: (() => void) | undefined;
 let hotkeyLocaluser: Localuser | undefined;
@@ -67,12 +69,31 @@ export function openDevTools(localuser: Localuser | undefined, tab: DevToolsTab 
 	const tabButtons = new Map<DevToolsTab, HTMLButtonElement>();
 	let current: DevToolsTab | undefined;
 
+	const buildView = (which: DevToolsTab): TabView => {
+		switch (which) {
+			case "network":
+				return renderNetworkTab();
+			case "traces":
+				return renderTracesTab(localuser);
+			case "showcase":
+				if (localuser) return buildUiGalleryView(localuser);
+				{
+					const error = document.createElement("div");
+					error.classList.add("devToolsHint");
+					error.textContent = I18n.devTools.showcaseNoGuild();
+					return {element: error, destroy: () => {}};
+				}
+			case "tools":
+				return renderToolsTab();
+		}
+	};
+
 	const showTab = (which: DevToolsTab) => {
 		if (current === which) return;
 		views.get(current as DevToolsTab)?.element.remove();
 		let view = views.get(which);
 		if (!view) {
-			view = which === "network" ? renderNetworkTab() : renderTracesTab(localuser);
+			view = buildView(which);
 			views.set(which, view);
 		}
 		body.append(view.element);
@@ -82,16 +103,33 @@ export function openDevTools(localuser: Localuser | undefined, tab: DevToolsTab 
 		}
 	};
 
-	for (const [which, label] of [
+	const TABS: [DevToolsTab, string][] = [
 		["network", I18n.devTools.network()],
 		["traces", I18n.devTools.traces()],
-	] as [DevToolsTab, string][]) {
-		const button = document.createElement("button");
-		button.classList.add("devToolsTab");
-		button.textContent = label;
-		button.onclick = () => showTab(which);
-		tabBar.append(button);
-		tabButtons.set(which, button);
+		["showcase", I18n.devTools.showcase()],
+		["tools", I18n.devTools.tools()],
+	];
+
+	if (isMobileLayout()) {
+		const select = document.createElement("select");
+		select.classList.add("devToolsTabSelect");
+		for (const [which, label] of TABS) {
+			const option = document.createElement("option");
+			option.value = which;
+			option.textContent = label;
+			select.append(option);
+		}
+		select.onchange = () => showTab(select.value as DevToolsTab);
+		tabBar.append(select);
+	} else {
+		for (const [which, label] of TABS) {
+			const button = document.createElement("button");
+			button.classList.add("devToolsTab");
+			button.textContent = label;
+			button.onclick = () => showTab(which);
+			tabBar.append(button);
+			tabButtons.set(which, button);
+		}
 	}
 	header.append(tabBar, close);
 

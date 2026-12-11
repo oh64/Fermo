@@ -8,7 +8,9 @@ const menu = new Contextmenu<Specialuser, void>("");
 menu.addButton(
 	"Logout of account",
 	async function () {
-		await this.logout();
+		if (await this.logout()) {
+			delete Localuser.users.users[this.uid];
+		}
 	},
 	{color: "red"},
 );
@@ -77,6 +79,7 @@ export class AccountSwitcher {
 					e.stopPropagation();
 					e.preventDefault();
 					if (await specialUser.logout()) {
+						delete Localuser.users.users[specialUser.uid];
 						userInfo.remove();
 						if (specialUser.uid === Localuser.users.currentuser) {
 							const info = getUserInfos();

@@ -41,6 +41,7 @@ import {NotificationSoundManager} from "../utils/notificationSound.js";
 import {captureException} from "../utils/sentry.js";
 import {recordChannelLoad, recordMessageRender, traceSpan} from "../utils/perf.js";
 import {getLocalSettings} from "../utils/storage/localSettings.js";
+import {hasOwnKey, ownSet} from "../utils/safety.js";
 
 const FORUM_MESSAGE_PREVIEW_MAX_LENGTH = 200;
 
@@ -112,9 +113,7 @@ class Channel extends SnowFlake {
 			{
 				visible: function () {
 					if (!getLocalSettings().experimentalSplitView) return false;
-					return (
-						this !== this.localuser.splitChannel && this !== this.localuser.focusChannel
-					);
+					return this !== this.localuser.splitChannel && this !== this.localuser.focusChannel;
 				},
 			},
 		);
@@ -950,7 +949,9 @@ class Channel extends SnowFlake {
 			this.setUpVoice();
 		}
 		this.setUpInfiniteScroller();
-		this.perminfo ??= {};
+		if (!hasOwnKey(this.guild.perminfo.channels, this.id)) {
+			this.perminfo = {};
+		}
 		this.threadData = json.thread_metadata;
 		const read = this.localuser.unknownRead.get(this.id);
 		if (read) {
@@ -959,10 +960,12 @@ class Channel extends SnowFlake {
 		}
 	}
 	get perminfo() {
-		return this.guild.perminfo.channels[this.id];
+		const channels = this.guild.perminfo.channels;
+		if (hasOwnKey(channels, this.id)) return channels[this.id];
+		return {};
 	}
 	set perminfo(e) {
-		this.guild.perminfo.channels[this.id] = e;
+		ownSet(this.guild.perminfo.channels, this.id, e);
 	}
 	isAdmin() {
 		return this.guild.isAdmin();

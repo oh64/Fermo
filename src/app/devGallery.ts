@@ -39,10 +39,20 @@ export function closeUiGallery(): void {
 export function openUiGallery(localuser: Localuser): void {
 	closeUiGallery();
 
+	const view = buildUiGalleryView(localuser);
+	showOverlay(view.element, () => view.destroy());
+}
+
+export function buildUiGalleryView(localuser: Localuser): {
+	element: HTMLElement;
+	destroy: () => void;
+} {
 	const guild = pickGuild(localuser);
 	if (!guild) {
 		console.error("[UiGallery] No guild available to host the demo channel");
-		return;
+		const error = document.createElement("div");
+		error.classList.add("uiGalleryScrollWrap");
+		return {element: error, destroy: () => {}};
 	}
 
 	const cleanup: (() => void)[] = [];
@@ -65,9 +75,19 @@ export function openUiGallery(localuser: Localuser): void {
 	const samples = buildSamples(localuser, guild, authors, demoRole);
 	const container = renderSamples(demo, samples);
 
-	showOverlay(container, () => {
-		for (const fn of cleanup.reverse()) fn();
-	});
+	const scrollWrap = document.createElement("div");
+	scrollWrap.classList.add("uiGalleryScrollWrap");
+	const scroller = document.createElement("div");
+	scroller.classList.add("uiGalleryScroller");
+	scroller.append(container);
+	scrollWrap.append(scroller);
+
+	return {
+		element: scrollWrap,
+		destroy: () => {
+			for (const fn of cleanup.reverse()) fn();
+		},
+	};
 }
 
 function pickGuild(localuser: Localuser): Guild | undefined {

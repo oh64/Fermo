@@ -15,12 +15,7 @@ const nested: trace = [
 	"GET /channels",
 	{
 		micros: 1000,
-		calls: [
-			"db",
-			{micros: 600, calls: ["query", {micros: 500}]},
-			"serialize",
-			{micros: 200},
-		],
+		calls: ["db", {micros: 600, calls: ["query", {micros: 500}]}, "serialize", {micros: 200}],
 	},
 ];
 
@@ -190,12 +185,7 @@ describe("flattenSubtree", () => {
 	it("flattens breadth-first with relative depths", () => {
 		const {nodes, truncated} = flattenSubtree([nested], [0], 100);
 		expect(truncated).toBe(false);
-		expect(nodes.map((n) => n.name)).toEqual([
-			"GET /channels",
-			"db",
-			"serialize",
-			"query",
-		]);
+		expect(nodes.map((n) => n.name)).toEqual(["GET /channels", "db", "serialize", "query"]);
 		expect(nodes.map((n) => n.depth)).toEqual([0, 1, 1, 2]);
 		expect(nodes[3].path).toEqual([0, 0, 0]);
 		expect(nodes[3].selfMicros).toBe(500);

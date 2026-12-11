@@ -36,6 +36,7 @@ import {Hover} from "../components/hover.js";
 import {ReportMenu} from "../reporting/report.js";
 import {getDeveloperSettings} from "../utils/storage/devSettings.js";
 import {CDNParams} from "../utils/cdnParams.js";
+import {hasOwnKey, ownSet} from "../utils/safety.js";
 export async function makeInviteMenu(inviteMenu: Options, guild: Guild, url: string) {
 	const invDiv = document.createElement("div");
 	invDiv.classList.add("inviteGrid");
@@ -1567,7 +1568,9 @@ class Guild extends SnowFlake {
 	constructor(json: guildjson | -1, owner: Localuser, member: memberjson | User | null) {
 		super(typeof json === "number" ? "@me" : json.id);
 		this.owner = owner;
-		this.perminfo ??= {channels: {}};
+		if (!hasOwnKey(this.localuser.perminfo.guilds, this.id)) {
+			this.perminfo = {channels: {}};
+		}
 		this.headers = this.owner.headers;
 
 		if (json === -1 || member === null) {
@@ -1638,10 +1641,12 @@ class Guild extends SnowFlake {
 		this.stickers = json.stickers.map((_) => new Sticker(_, this)) || [];
 	}
 	get perminfo() {
-		return this.localuser.perminfo.guilds[this.id];
+		const guilds = this.localuser.perminfo.guilds;
+		if (hasOwnKey(guilds, this.id)) return guilds[this.id];
+		return {channels: {}};
 	}
 	set perminfo(e) {
-		this.localuser.perminfo.guilds[this.id] = e;
+		ownSet(this.localuser.perminfo.guilds, this.id, e);
 	}
 	mute_config!: mute_config | null;
 	notisetting(settings: GuildOverrides) {

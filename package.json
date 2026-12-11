@@ -1,6 +1,6 @@
 {
 	"name": "fermo",
-	"version": "1.0.8",
+	"version": "1.1.0",
 	"description": "A Spacebar Client written in TS, HTML and CSS. to run, clone the repo and do either `npm start` or `bun start` both bun and node are supported, and both should function as expected. To access Fermo Client after init simply go to http://localhost:8080/login and login with your username and password.",
 	"type": "module",
 	"scripts": {
@@ -19,6 +19,7 @@
 		"@sentry/browser": "^10.68.0",
 		"@swc/core": "1.11.24",
 		"cap-widget": "^0.1.56",
+		"gifenc": "^1.0.3",
 		"highlight.js": "^11.12.0",
 		"vite": "^8.0.12"
 	},

@@ -1,6 +1,6 @@
 import {favandfreq, freq} from "../ui/jsontypes.js";
 import {Localuser} from "./localuser.js";
-import {isUnsafeJsonKey} from "../utils/safety.js";
+import {isUnsafeJsonKey, ownGet, ownSet, ownSlot} from "../utils/safety.js";
 const enum saveImportance {
 	no = 0,
 	verylow = 1,
@@ -69,7 +69,7 @@ export class Favorites {
 		return (this.owner.perminfo.favoriteStore ||= {}) as permStore;
 	}
 	hasGif(gif: string) {
-		return !!this.gifs[gif];
+		return !!ownGet(this.gifs, gif);
 	}
 	loadFromLocal() {
 		const store: RecursivePartial<permStore> = this.store;
@@ -362,12 +362,7 @@ export class Favorites {
 		return Object.entries(this.emojiReactionFrecency).sort((a, b) => b[1].score - a[1].score);
 	}
 	async addEmoji(nameOrID: string) {
-		const obj = (this.emojiFrecency[nameOrID] ??= {
-			totalUses: 0,
-			recentUses: [],
-			frecency: -1,
-			score: 0,
-		});
+		const obj = ownSlot(this.emojiFrecency, nameOrID);
 		obj.totalUses++;
 		obj.recentUses.unshift(Math.floor(Date.now()) + "");
 		obj.recentUses = obj.recentUses.splice(0, 20);
@@ -375,12 +370,7 @@ export class Favorites {
 		await this.save(saveImportance.low);
 	}
 	async addStickerFreq(id: string) {
-		const obj = (this.sticker_frecency[id] ??= {
-			totalUses: 0,
-			recentUses: [],
-			frecency: -1,
-			score: 0,
-		});
+		const obj = ownSlot(this.sticker_frecency, id);
 		obj.totalUses++;
 		obj.recentUses.unshift(Math.floor(Date.now()) + "");
 		obj.recentUses = obj.recentUses.splice(0, 20);
@@ -389,12 +379,7 @@ export class Favorites {
 	}
 	async addReactEmoji(nameOrID: string) {
 		if (nameOrID === "undefined" || nameOrID === undefined) return;
-		const obj = (this.emojiReactionFrecency[nameOrID] ??= {
-			totalUses: 0,
-			recentUses: [],
-			frecency: -1,
-			score: 0,
-		});
+		const obj = ownSlot(this.emojiReactionFrecency, nameOrID);
 		obj.totalUses++;
 		obj.recentUses.unshift(Math.floor(Date.now()) + "");
 		obj.recentUses = obj.recentUses.splice(0, 20);
@@ -402,12 +387,7 @@ export class Favorites {
 		await this.save(saveImportance.low);
 	}
 	async addChannelGuild(ID: string) {
-		const obj = (this.guildAndChannelFrecency[ID] ??= {
-			totalUses: 0,
-			recentUses: [],
-			frecency: -1,
-			score: 0,
-		});
+		const obj = ownSlot(this.guildAndChannelFrecency, ID);
 		obj.totalUses++;
 		obj.recentUses.unshift(Math.floor(Date.now()) + "");
 		obj.recentUses = obj.recentUses.splice(0, 5);
@@ -441,13 +421,13 @@ export class Favorites {
 		name: string,
 		gif: Omit<favandfreq["favoriteGifs"]["gifs"][""], "order" | "format">,
 	) {
-		this.gifs[name] = {
+		ownSet(this.gifs, name, {
 			...gif,
 			width: Math.round(gif.width),
 			height: Math.round(gif.height),
 			format: "GIF_TYPE_IMAGE",
 			order: Object.keys(this.gifs).length + 1,
-		};
+		});
 		await this.save(saveImportance.high);
 	}
 	async removeFavoriteGif(name: string) {

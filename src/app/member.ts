@@ -169,7 +169,12 @@ class Member extends SnowFlake {
 		}
 	}
 
-	updateProfile(json: {bio?: string | null; pronouns?: string | null; nick?: string | null}) {
+	updateProfile(json: {
+		bio?: string | null;
+		pronouns?: string | null;
+		nick?: string | null;
+		accent_color?: number | null;
+	}) {
 		console.log(JSON.stringify(json));
 		/*
 		if(json.bio===""){
@@ -337,6 +342,51 @@ class Member extends SnowFlake {
 				color = _;
 				hypomember.accent_color = Number.parseInt("0x" + _.substring(1));
 				changed = true;
+				regen();
+			});
+
+			settingsLeft.addButtonInput("", I18n.member.resetGuildProfile(), () => {
+				this.updatepfp(null);
+				this.updatebanner(null);
+				this.updateProfile({nick: null, bio: null, pronouns: null, accent_color: null});
+				file = null;
+				bfile = null;
+				nick = "";
+				newpronouns = "";
+				newbio = "";
+				hypomember.nick = "";
+				hypomember.avatar = undefined;
+				hypomember.hypotheticalpfp = true;
+				hypomember.banner = undefined;
+				hypomember.hypotheticalbanner = true;
+				hypomember.pronouns = undefined;
+				hypomember.bio = undefined;
+				hypomember.accent_color = undefined;
+				finput.clearbutton.onclick?.(new PointerEvent("click"));
+				binput.clearbutton.onclick?.(new PointerEvent("click"));
+				const fireInput = (elm: HTMLElement) => {
+					elm.dispatchEvent(new Event("input", {bubbles: true}));
+				};
+				const nickInput = nicky.input.deref();
+				if (nickInput) {
+					nickInput.value = "";
+					fireInput(nickInput);
+				}
+				const pronounInput = pronounbox.input.deref();
+				if (pronounInput) {
+					pronounInput.value = "";
+					fireInput(pronounInput);
+				}
+				const bioInput = bioBox.input.deref();
+				if (bioInput) {
+					bioInput.value = "";
+					fireInput(bioInput);
+				}
+				const colorInput = colorPicker.input.deref();
+				if (colorInput) {
+					colorInput.value = "#000000";
+					fireInput(colorInput);
+				}
 				regen();
 			});
 		}

@@ -1,9 +1,5 @@
 import {beforeEach, describe, expect, it} from "vitest";
-import {
-	getUserInfos,
-	setUserInfos,
-	updateUserInfos,
-} from "../src/utils/storage/userInfos.js";
+import {getUserInfos, setUserInfos, updateUserInfos} from "../src/utils/storage/userInfos.js";
 
 const KEY = "userinfos";
 

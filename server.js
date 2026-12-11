@@ -14,6 +14,7 @@ const HOST = process.env.HOST || "0.0.0.0";
 const REWRITES = [
 	{prefix: "/channels", target: "app.html"},
 	{prefix: "/invite", target: "invite.html"},
+	{prefix: "/quickcss", target: "quickcss.html"},
 	{prefix: "/template", target: "template.html"},
 ];
 

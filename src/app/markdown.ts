@@ -79,10 +79,15 @@ class MarkDown {
 	stdsize: boolean;
 	owner: Localuser | Channel | void;
 	info: Localuser["info"] | void = undefined;
+	mentionEveryone?: boolean | (() => boolean | undefined);
 	constructor(
 		text: string | string[],
 		owner: MarkDown["owner"],
-		{keep = false, stdsize = false} = {},
+		{
+			keep = false,
+			stdsize = false,
+			mentionEveryone,
+		}: {keep?: boolean; stdsize?: boolean; mentionEveryone?: MarkDown["mentionEveryone"]} = {},
 	) {
 		this.txt = typeof text === "string" ? text : text.join("");
 		if (owner) {
@@ -91,6 +96,12 @@ class MarkDown {
 		this.keep = keep;
 		this.owner = owner;
 		this.stdsize = stdsize;
+		this.mentionEveryone = mentionEveryone;
+	}
+	mentionsEveryone(): boolean {
+		const flag =
+			typeof this.mentionEveryone === "function" ? this.mentionEveryone() : this.mentionEveryone;
+		return flag === true;
 	}
 	get channel() {
 		if (!this.owner) return;
@@ -118,9 +129,7 @@ class MarkDown {
 	}
 	makeHTML({keep = this.keep, stdsize = this.stdsize} = {}) {
 		const source =
-			!keep && getLocalSettings().experimentalHideTongue
-				? this.txt.replace(/:P/gi, "")
-				: this.txt;
+			!keep && getLocalSettings().experimentalHideTongue ? this.txt.replace(/:P/gi, "") : this.txt;
 		const html = this.markdown(source, {keep, stdsize});
 		if (
 			!keep &&
@@ -718,6 +727,9 @@ class MarkDown {
 					}
 				}
 				if (everyone || here) {
+					if (!this.mentionsEveryone()) {
+						continue;
+					}
 					i = j - 1;
 					const mention = document.createElement("span");
 					mention.classList.add("mentionMD");
@@ -1004,7 +1016,7 @@ class MarkDown {
 						if (URL.canParse(parts[2])) {
 							i = j;
 							if (!stdsize) {
-								MarkDown.safeLink(linkElem, parts[2]);
+								MarkDown.safeLink(linkElem, parts[2], this.localuser, true);
 								linkElem.append(this.markdown(parts[1], {keep, stdsize}));
 								linkElem.target = "_blank";
 								linkElem.rel = "noopener noreferrer";
@@ -1430,6 +1442,7 @@ class MarkDown {
 		elm: HTMLElement,
 		url: string,
 		localuser: Localuser | null = null,
+		senderText = false,
 	): string | void {
 		if (elm instanceof HTMLAnchorElement) {
 			elm.rel = "noopener noreferrer";
@@ -1446,6 +1459,7 @@ class MarkDown {
 			}
 			return;
 		}
+		const alwaysConfirm = senderText || (localuser && host && this.isOwnOrigin(Url, localuser));
 		if (localuser && host && this.isOwnOrigin(Url, localuser)) {
 			const [, section, ...path] = Url.pathname.split("/");
 			if (section === "channels") {
@@ -1467,7 +1481,7 @@ class MarkDown {
 				}
 			}
 		}
-		if (elm instanceof HTMLAnchorElement && this.isTrustedHost(host)) {
+		if (!alwaysConfirm && elm instanceof HTMLAnchorElement && this.isTrustedHost(host)) {
 			elm.href = url;
 			elm.target = "_blank";
 			return;
@@ -1483,7 +1497,7 @@ class MarkDown {
 					window.focus();
 				}
 			}
-			if (this.isTrustedHost(host)) {
+			if (!alwaysConfirm && this.isTrustedHost(host)) {
 				open();
 			} else {
 				const full = new Dialog("");

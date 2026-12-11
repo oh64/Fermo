@@ -6,6 +6,7 @@ import {I18n} from "../i18n.js";
 import {ImageCropper} from "../components/cropper.js";
 import {createImg} from "../utils/utils.js";
 import {isViewableUrl} from "../utils/safety.js";
+import {mediaGate} from "../utils/mediaGate.js";
 class File {
 	readonly owner: Message | null;
 	id: string;
@@ -40,7 +41,19 @@ class File {
 		if (["mp3", "wav", "ogg", "flac", "aac", "wma"].includes(ext)) return "audio/";
 		return "";
 	}
-	getHTML(temp: boolean = false, fullScreen = false, OSpoiler = false): HTMLElement {
+	getHTML(
+		temp: boolean = false,
+		fullScreen = false,
+		OSpoiler = false,
+		bypassGate = false,
+	): HTMLElement {
+		if (!bypassGate && !fullScreen) {
+			const src = this.proxy_url || this.url;
+			const gate = mediaGate(src, this.owner?.info, (box) => {
+				box.replaceWith(this.getHTML(temp, fullScreen, OSpoiler, true));
+			});
+			if (gate) return gate;
+		}
 		function makeSpoilerHTML(): HTMLElement {
 			const spoil = document.createElement("div");
 			spoil.classList.add("fSpoil");

@@ -1,6 +1,12 @@
 import {Localuser} from "./app/localuser.js";
 import {Contextmenu} from "./components/contextmenu.js";
-import {getViewportHeight, isMobileLayout, mobile, Specialuser} from "./utils/utils.js";
+import {
+	getViewportHeight,
+	applySidebarSides,
+	isMobileLayout,
+	mobile,
+	Specialuser,
+} from "./utils/utils.js";
 import {setTheme} from "./utils/utils.js";
 import {MarkDown} from "./app/markdown.js";
 import {Message} from "./app/message.js";
@@ -14,6 +20,7 @@ import "./pages/more.js";
 import "./pages/recover.js";
 import "./pages/home.js";
 import "./pages/invite.js";
+import "./pages/quickcss.js";
 import "./oauth2/auth.js";
 if (window.location.pathname.startsWith("/audio")) {
 	await import("./audio/page.js");
@@ -23,6 +30,8 @@ import {Channel, SPLIT_WIDTH_KEY} from "./app/channel.js";
 import {Guild} from "./app/guild.js";
 import {initOpenpanel, sendOpenpanelAnalytics} from "./utils/openpanel.js";
 import {getLocalSettings, OpenPanelAnalyticsMode} from "./utils/storage/localSettings.js";
+import {getPreferences} from "./utils/storage/userPreferences.js";
+import {getUserInfos} from "./utils/storage/userInfos.js";
 import {initSentry} from "./utils/sentry.js";
 import {showChangelogPopup} from "./pages/changelog.js";
 import {AutoTranslationService} from "./services/autoTranslation.js";
@@ -32,6 +41,7 @@ import {
 	TranslationService,
 } from "./services/translation.js";
 import {SovrahiService} from "./services/sovrahi.js";
+import {refreshQuickCSS, refreshThemes, checkThemeUpdates} from "./services/themes.js";
 import type * as C from "./typeChecker/chekerIndex.js";
 import {registerGlobalErrorHandling} from "./utils/errorHandling.js";
 import {initPerfReporting, recordStartup, traceSpan} from "./utils/perf.js";
@@ -541,6 +551,15 @@ if (window.location.pathname.startsWith("/channels")) {
 	});
 
 	await setTheme();
+	const prefs = await getPreferences();
+	applySidebarSides(prefs);
+	await refreshQuickCSS();
+	await refreshThemes();
+	if (prefs.autoThemeUpdates) {
+		void checkThemeUpdates().then((res) => {
+			if (res.updated.length) void refreshThemes();
+		});
+	}
 
 	function userSettings(): void {
 		thisUser.showusersettings();
@@ -747,7 +766,9 @@ if (window.location.pathname.startsWith("/channels")) {
 		let pointerId: number | null = null;
 		const updateWidth = (pageX: number) => {
 			const rect = channelPanel.getBoundingClientRect();
-			const newWidth = Math.max(180, Math.min(420, pageX - rect.left));
+			const flipped = pageEl?.classList.contains("channelsRight") ?? false;
+			const raw = flipped ? rect.right - pageX : pageX - rect.left;
+			const newWidth = Math.max(180, Math.min(420, raw));
 			channelPanel.style.width = `${newWidth}px`;
 			localStorage.setItem(CHANNEL_WIDTH_KEY, `${newWidth}`);
 		};
@@ -773,6 +794,40 @@ if (window.location.pathname.startsWith("/channels")) {
 			document.body.style.userSelect = "";
 			document.body.style.cursor = "";
 		});
+	}
+	const serversEl = document.getElementById("servers");
+	if (serversEl) {
+		const scrollKey = () => `guildScroll:${getUserInfos().currentuser ?? "none"}`;
+		let saveTimer: number | undefined;
+		serversEl.addEventListener(
+			"scroll",
+			() => {
+				window.clearTimeout(saveTimer);
+				saveTimer = window.setTimeout(() => {
+					localStorage.setItem(scrollKey(), String(serversEl.scrollTop));
+				}, 250);
+			},
+			{passive: true},
+		);
+		let restored = false;
+		const tryRestore = () => {
+			if (restored) return;
+			const saved = Number(localStorage.getItem(scrollKey()));
+			if (Number.isNaN(saved) || saved <= 0) {
+				restored = true;
+				watcher.disconnect();
+				return;
+			}
+			if (serversEl.scrollHeight > serversEl.clientHeight) {
+				serversEl.scrollTop = saved;
+				restored = true;
+				watcher.disconnect();
+			}
+		};
+		const watcher = new MutationObserver(tryRestore);
+		watcher.observe(serversEl, {childList: true, subtree: true});
+		tryRestore();
+		window.setTimeout(() => watcher.disconnect(), 15000);
 	}
 	let dragendtimeout = setTimeout(() => {});
 	document.addEventListener("dragover", (e) => {

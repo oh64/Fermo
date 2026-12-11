@@ -8,11 +8,24 @@ import {
 	getBulkUsers,
 	getViewportHeight,
 	installPGet,
+	markUserRemoved,
 	SW,
 	setTheme,
+	applySidebarSides,
 	Specialuser,
 	debounce,
 } from "../utils/utils.js";
+import {
+	deleteTheme,
+	listThemes,
+	onRemoteThemesChanged,
+	isOlderVersion,
+	parseThemeMeta,
+	refreshThemes,
+	checkThemeUpdates,
+	saveTheme,
+	setThemeEnabled,
+} from "../services/themes.js";
 import {getUserInfos, setUserInfos, updateUserInfos} from "../utils/storage/userInfos.js";
 import {
 	channeljson,
@@ -50,6 +63,7 @@ import {Message} from "./message.js";
 import {badgeArr} from "./Dbadges.js";
 import {Rights} from "../ui/rights.js";
 import {Contextmenu} from "../components/contextmenu.js";
+import {ImageCropper} from "../components/cropper.js";
 import {Sticker} from "./sticker.js";
 import {showChangelogPopup} from "../pages/changelog.js";
 import {AccountSwitcher} from "../utils/switcher.js";
@@ -78,12 +92,22 @@ import {
 } from "../utils/openpanel.js";
 import {initSentry, setSentryUser, captureException} from "../utils/sentry.js";
 import {recordGatewayRtt, recordGatewayDisconnect} from "../utils/perf.js";
-import {openUiGallery} from "./devGallery.js";
+
 import {recordGatewayEvent} from "./devtools/networkLog.js";
 import {openDevTools, registerDevToolsHotkey} from "./devTools.js";
 import {PromiseLock} from "../utils/promiseLock.js";
 import {CDNParams} from "../utils/cdnParams.js";
-import {isValidTemplateCode, parseHttpUrl, randomBase32} from "../utils/safety.js";
+import {
+	clampHeartbeatInterval,
+	hasOwnKey,
+	isValidTemplateCode,
+	originMatches,
+	ownGet,
+	ownSet,
+	ownSlot,
+	parseHttpUrl,
+	randomBase32,
+} from "../utils/safety.js";
 import {SnowFlake} from "../ui/snowflake.js";
 type traceObj = {
 	micros: number;
@@ -91,6 +115,20 @@ type traceObj = {
 };
 type trace = [string, traceObj];
 type inboxTab = "unread" | "mentions";
+type fullgif = {
+	id: string;
+	title: string;
+	url: string;
+	src: string;
+	gif_src: string;
+	width: number;
+	height: number;
+	preview: string;
+};
+type gifTrending = {
+	categories: {name: string; src: string}[];
+	gifs: fullgif[];
+};
 type inboxEntry = {
 	channel: Channel;
 	messageId?: string;
@@ -98,6 +136,11 @@ type inboxEntry = {
 	isDm: boolean;
 };
 const inboxEagerLoad = 5;
+let interfaceThemesUI: {render: () => Promise<void>; showRefresh: () => void} | undefined;
+onRemoteThemesChanged(() => {
+	void interfaceThemesUI?.render();
+	interfaceThemesUI?.showRefresh();
+});
 const wsCodesRetry = new Set([4000, 4001, 4002, 4003, 4005, 4007, 4008, 4009]);
 /** statuses gateway presence */
 const PRESENCE_STATUSES = new Set(["online", "dnd", "idle", "invisible", "offline"]);
@@ -290,6 +333,8 @@ class Localuser {
 	guildids: Map<string, Guild> = new Map();
 	user!: User;
 	gifProviders: string[] = [];
+	gifTrendingCache: Map<string, gifTrending> = new Map();
+	gifTrendingPending = new Map<string, Promise<gifTrending | undefined>>();
 	idToPrev: Map<string, string | undefined> = new Map();
 	idToNext: Map<string, string | undefined> = new Map();
 	messages: Map<string, Message> = new Map();
@@ -354,6 +399,23 @@ class Localuser {
 		this.userinfo.localuserStore = e;
 	}
 	static users = getBulkUsers();
+	private static storageListenerInitialised = false;
+	static initStorageSyncListener() {
+		if (Localuser.storageListenerInitialised || typeof window === "undefined") return;
+		Localuser.storageListenerInitialised = true;
+		window.addEventListener("storage", (e) => {
+			if (e.key !== "userinfos" && e.key !== null) return;
+			const fresh = getUserInfos();
+			for (const uid of Object.keys(Localuser.users.users)) {
+				if (hasOwnKey(fresh.users, uid)) continue;
+				markUserRemoved(uid);
+				delete Localuser.users.users[uid];
+				if (sessionStorage.getItem("currentuser") === uid || Localuser.users.currentuser === uid) {
+					window.location.href = "/login";
+				}
+			}
+		});
+	}
 	static async showOpenpanelAnalyticsPrompt() {
 		await showOpenpanelAnalyticsPrompt();
 	}
@@ -370,7 +432,9 @@ class Localuser {
 		thisUser = new Localuser(specialUser);
 		Localuser.users.currentuser = specialUser.uid;
 		sessionStorage.setItem("currentuser", specialUser.uid);
-		setUserInfos(Localuser.users);
+		const freshInfos = getUserInfos();
+		freshInfos.currentuser = specialUser.uid;
+		setUserInfos(freshInfos);
 
 		thisUser.initwebsocket().then(async () => {
 			const loaddesc = document.getElementById("load-desc") as HTMLElement;
@@ -476,6 +540,7 @@ class Localuser {
 		return menu;
 	}
 	onswap?: (l: Localuser) => void;
+	private storedOrigins?: {api?: string | undefined; gateway?: string | undefined};
 	constructor(userinfo: Specialuser | -1) {
 		registerDevToolsHotkey(this);
 		//TODO get rid of this garbage
@@ -484,6 +549,7 @@ class Localuser {
 			return;
 		}
 		this.userinfo = userinfo;
+		Localuser.initStorageSyncListener();
 		this.perminfo.guilds ??= {};
 		this.perminfo.user ??= {};
 		this.perminfo.user.decorations ??= true;
@@ -491,11 +557,21 @@ class Localuser {
 		this.serverurls = this.userinfo.serverurls;
 		this.initialized = false;
 		this.info = this.serverurls;
+		this.storedOrigins = {
+			api: parseHttpUrl(this.serverurls.api)?.origin,
+			gateway: parseHttpUrl(this.serverurls.gateway)?.origin,
+		};
 		SW.postMessage({
 			code: "canRefresh",
 			host: new URL(this.info.cdn).host,
 		});
-		SW.captureEvent("refreshURL", async (e) => {
+		SW.captureEvent("refreshURL", async (e, remove) => {
+			if (this.swapped) {
+				remove();
+				return;
+			}
+			const parsed = parseHttpUrl(e.url);
+			if (!parsed || !originMatches(parsed, [this.info.cdn])) return;
 			SW.postMessage({
 				code: "refreshedUrl",
 				url: await this.refreshURL(e.url),
@@ -687,6 +763,8 @@ class Localuser {
 		} catch (e) {
 			console.warn("Failed to fetch GIF providers", e);
 		}
+		const defaultProvider = this.gifProviders.length ? this.gifProviders[0] : "klipy";
+		void this.prefetchGifs(defaultProvider);
 	}
 	inrelation = new Set<User>();
 	outoffocus(): void {
@@ -925,31 +1003,9 @@ class Localuser {
 				switch (
 					this.errorBackoff //try to recover from bad domain
 				) {
-					case 3:
+					case 3: {
 						const newurls = await getapiurls(this.info.wellknown);
-						if (newurls) {
-							this.info = newurls;
-							this.serverurls = newurls;
-							this.userinfo.json.serverurls = this.info;
-							break;
-						}
-						break;
-
-					case 4: {
-						const newurls = await getapiurls(new URL(this.info.wellknown).origin);
-						if (newurls) {
-							this.info = newurls;
-							this.serverurls = newurls;
-							this.userinfo.json.serverurls = this.info;
-							break;
-						}
-						break;
-					}
-					case 5: {
-						const breakappart = new URL(this.info.wellknown).host.split(".");
-						const url = "https://" + breakappart.at(-2) + "." + breakappart.at(-1);
-						const newurls = await getapiurls(url);
-						if (newurls) {
+						if (newurls && this.originsMatchStored(newurls)) {
 							this.info = newurls;
 							this.serverurls = newurls;
 							this.userinfo.json.serverurls = this.info;
@@ -1394,7 +1450,7 @@ class Localuser {
 		} else if (temp.op === 10) {
 			if (!this.ws) return;
 			console.log("heartbeat down");
-			this.heartbeat_interval = temp.d.heartbeat_interval;
+			this.heartbeat_interval = clampHeartbeatInterval(temp.d.heartbeat_interval);
 			this.lastHeartbeatSent = Date.now();
 			this.sendWS(JSON.stringify({op: 1, d: this.lastSequence}));
 		} else if (temp.op === 11) {
@@ -1413,7 +1469,7 @@ class Localuser {
 						d: {seq: this.lastSequence, qos: {ver: 27, active: !!reasons.length, reasons}},
 					}),
 				);
-			}, this.heartbeat_interval);
+			}, clampHeartbeatInterval(this.heartbeat_interval));
 		} else {
 			console.log("Unhandled case " + temp.d, temp);
 		}
@@ -1424,8 +1480,7 @@ class Localuser {
 		return reasons;
 	}
 	setUserAudio(id: string, vol: number) {
-		if (!this.perminfo.userAudio) this.perminfo.userAudio = {};
-		this.perminfo.userAudio[id] = vol;
+		ownSet((this.perminfo.userAudio ??= {}), id, vol);
 		const v = this.voiceFactory?.currentVoice;
 		if (v) {
 			const u = v.uVolMap.get(id);
@@ -1433,9 +1488,7 @@ class Localuser {
 		}
 	}
 	getUserAudio(id: string) {
-		if (!this.perminfo.userAudio) this.perminfo.userAudio = {};
-
-		return (this.perminfo.userAudio[id] as number) ?? 100;
+		return (ownGet((this.perminfo.userAudio ??= {}), id) as number) ?? 100;
 	}
 	get currentVoice() {
 		return this.voiceFactory?.currentVoice;
@@ -1628,6 +1681,14 @@ class Localuser {
 				};
 			};
 		}
+	}
+
+	private originsMatchStored(urls: {api: string; gateway: string}): boolean {
+		if (!this.storedOrigins) return false;
+		const api = parseHttpUrl(urls.api)?.origin;
+		const gateway = parseHttpUrl(urls.gateway)?.origin;
+		if (!api || !gateway) return false;
+		return api === this.storedOrigins.api && gateway === this.storedOrigins.gateway;
 	}
 
 	heartbeat_interval: number = 0;
@@ -2385,20 +2446,19 @@ class Localuser {
 				divy.style.height = height + "px";
 				await new Promise((res) => requestAnimationFrame(res));
 				divy.style.height = "0px";
-				this.perminfo.folderStates[folder.id].state = true;
+				ownSlot((this.perminfo.folderStates ??= {}), folder.id).state = true;
 			} else {
 				divy.style.height = height + "px";
 				if (!fast) await new Promise((res) => setTimeout(res, 200));
 				divy.style.height = "unset";
 				height = -1;
 				divy.style.overflow = "unset";
-				this.perminfo.folderStates[folder.id].state = false;
+				ownSlot((this.perminfo.folderStates ??= {}), folder.id).state = false;
 			}
 		};
 		iconDiv.onclick = () => toggle();
 		this.perminfo.folderStates ??= {};
-		this.perminfo.folderStates[folder.id] ??= {};
-		if (this.perminfo.folderStates[folder.id].state === true) {
+		if (ownSlot(this.perminfo.folderStates, folder.id).state === true) {
 			toggle(true);
 		}
 		this.makeGuildDragable(folderDiv, folder);
@@ -3285,6 +3345,38 @@ class Localuser {
 					regen();
 				}
 			});
+			finput.img.onclick = (e) => {
+				e.stopImmediatePropagation();
+				e.preventDefault();
+				const rect = finput.img.getBoundingClientRect();
+				const menu = new Contextmenu<void, void>("avatar source");
+				menu.addButton(I18n.avatarFromUpload(), () => {
+					finput.input.deref()?.click();
+				});
+				menu.addButton(I18n.avatarFromGif(), async () => {
+					const src = await this.gifPicker(rect, true);
+					if (src === null) return;
+					try {
+						const res = await fetch(src);
+						if (!res.ok) throw new Error(String(res.status));
+						const blob = await res.blob();
+						const gifFile = new File([blob], "avatar.gif", {type: blob.type || "image/gif"});
+						const cropped = await ImageCropper.crop(gifFile);
+						if (cropped === null) return;
+						try {
+							const dataTransfer = new DataTransfer();
+							dataTransfer.items.add(cropped);
+							const input = finput.input.deref();
+							if (input) input.files = dataTransfer.files;
+						} catch {}
+						finput.setImage(URL.createObjectURL(cropped));
+						finput.onChange();
+					} catch {
+						alert(I18n.failedToLoadGifs());
+					}
+				});
+				menu.makemenu(rect.left, rect.bottom, undefined, undefined);
+			};
 			let bfile: undefined | File | null;
 			const binput = settingsLeft.addImageInput(
 				I18n.uploadBanner(),
@@ -3556,6 +3648,17 @@ class Localuser {
 					I18n.renderJoinAvatars(),
 					async (v) => {
 						prefs.renderJoinAvatars = v;
+						await setPreferences(prefs);
+					},
+					{initState: cur},
+				);
+			}
+			{
+				const cur = prefs.clickToLoadRemoteMedia;
+				tas.addCheckboxInput(
+					I18n.clickToLoadRemoteMedia(),
+					async (v) => {
+						prefs.clickToLoadRemoteMedia = v;
 						await setPreferences(prefs);
 					},
 					{initState: cur},
@@ -4322,6 +4425,218 @@ class Localuser {
 			);
 		}
 
+		{
+			const interfacePrefs = await getPreferences();
+			const iface = settings.addButton(sectionLabel("localuser.interface", "Interface"), {
+				fullWidth: true,
+			});
+			const themeList = document.createElement("div");
+			const refreshBtn = document.createElement("button");
+			refreshBtn.classList.add("themeRefreshBtn");
+			refreshBtn.hidden = true;
+			refreshBtn.textContent = I18n.localuser.refreshThemes();
+			refreshBtn.onclick = async () => {
+				await refreshThemes();
+				await renderThemeList();
+				refreshBtn.hidden = true;
+			};
+			const renderThemeList = async () => {
+				const entries = await listThemes();
+				themeList.textContent = "";
+				for (const {id, theme} of entries) {
+					const row = document.createElement("div");
+					row.classList.add("themeRow");
+					const checkbox = document.createElement("input");
+					checkbox.type = "checkbox";
+					checkbox.checked = theme.enabled;
+					checkbox.onchange = () => {
+						void setThemeEnabled(id, checkbox.checked);
+						refreshBtn.hidden = false;
+					};
+					const info = document.createElement("div");
+					info.classList.add("themeInfo");
+					const nameEl = document.createElement("span");
+					nameEl.classList.add("themeName");
+					nameEl.textContent = theme.name;
+					const metaEl = document.createElement("span");
+					metaEl.classList.add("themeMeta");
+					metaEl.textContent = theme.author ? I18n.localuser.byAuthor(theme.author) : "";
+					info.append(nameEl, metaEl);
+					if (theme.fermoVersion && isOlderVersion(theme.fermoVersion, __FERMO_VERSION__)) {
+						const warnEl = document.createElement("span");
+						warnEl.classList.add("themeWarning");
+						warnEl.textContent = I18n.localuser.themeOldVersion(theme.fermoVersion);
+						info.append(warnEl);
+					}
+					const del = document.createElement("button");
+					del.textContent = I18n.remove();
+					del.onclick = () => {
+						void deleteTheme(id).then(renderThemeList);
+					};
+					row.append(checkbox, info, del);
+					themeList.append(row);
+				}
+				updateRow.hidden = !entries.some((_) => _.theme.updateURL);
+			};
+			const updateRow = document.createElement("div");
+			updateRow.classList.add("flexltr", "themeUpdateRow");
+			const checkBtn = document.createElement("button");
+			checkBtn.textContent = I18n.localuser.checkThemeUpdates();
+			checkBtn.onclick = async () => {
+				checkBtn.disabled = true;
+				const res = await checkThemeUpdates();
+				await renderThemeList();
+				checkBtn.disabled = false;
+				alert(
+					res.updated.length
+						? I18n.localuser.themesUpdated(String(res.updated.length))
+						: I18n.localuser.themesUpToDate(),
+				);
+			};
+			const autoLabel = document.createElement("label");
+			autoLabel.classList.add("flexltr");
+			const autoCheck = document.createElement("input");
+			autoCheck.type = "checkbox";
+			autoCheck.checked = interfacePrefs.autoThemeUpdates;
+			autoCheck.onchange = async () => {
+				interfacePrefs.autoThemeUpdates = autoCheck.checked;
+				await setPreferences(interfacePrefs);
+			};
+			const autoText = document.createElement("span");
+			autoText.textContent = I18n.localuser.autoThemeUpdates();
+			autoLabel.append(autoCheck, autoText);
+			updateRow.append(checkBtn, autoLabel);
+			interfaceThemesUI = {
+				render: renderThemeList,
+				showRefresh: () => {
+					refreshBtn.hidden = false;
+				},
+			};
+			{
+				iface.addTitle(sectionLabel("localuser.layout", "Layout"));
+				const sides = ["left", "right"] as const;
+				const sideLabels = [I18n.left(), I18n.right()];
+				iface.addSelect(
+					I18n.localuser.guildListSide(),
+					async (index) => {
+						interfacePrefs.guildListSide = sides[index];
+						await setPreferences(interfacePrefs);
+						applySidebarSides(interfacePrefs);
+					},
+					[...sideLabels],
+					{defaultIndex: Math.max(0, sides.indexOf(interfacePrefs.guildListSide))},
+				);
+				iface.addSelect(
+					I18n.localuser.channelListSide(),
+					async (index) => {
+						interfacePrefs.channelListSide = sides[index];
+						await setPreferences(interfacePrefs);
+						applySidebarSides(interfacePrefs);
+					},
+					[...sideLabels],
+					{defaultIndex: Math.max(0, sides.indexOf(interfacePrefs.channelListSide))},
+				);
+				iface.addSelect(
+					I18n.localuser.memberListSide(),
+					async (index) => {
+						interfacePrefs.memberListSide = sides[index];
+						await setPreferences(interfacePrefs);
+						applySidebarSides(interfacePrefs);
+					},
+					[...sideLabels],
+					{defaultIndex: Math.max(0, sides.indexOf(interfacePrefs.memberListSide))},
+				);
+			}
+			{
+				const openQuickCSS = () => {
+					window.open("/quickcss", "fermoQuickCSS", "popup=yes,width=640,height=560");
+				};
+				iface.addTitle(I18n.localuser.quickCSS());
+				iface.addButtonInput("", I18n.localuser.openQuickCSS(), openQuickCSS);
+			}
+			{
+				iface.addTitle(I18n.localuser.themes());
+				iface.addHTMLArea(refreshBtn);
+				await renderThemeList();
+				iface.addHTMLArea(themeList);
+				iface.addHTMLArea(updateRow);
+
+				const importRow = document.createElement("div");
+				importRow.classList.add("flexltr");
+				const urlInput = document.createElement("input");
+				urlInput.type = "text";
+				urlInput.placeholder = I18n.localuser.themeURL();
+				const importBtn = document.createElement("button");
+				importBtn.textContent = I18n.localuser.importTheme();
+				importBtn.onclick = async () => {
+					const url = urlInput.value.trim();
+					if (!url) return;
+					urlInput.value = "";
+					try {
+						const res = await fetch(url);
+						if (!res.ok) throw new Error(String(res.status));
+						const css = await res.text();
+						if (!css.trim()) throw new Error("empty");
+						const filename = decodeURIComponent(url.split("/").pop() || "").replace(/\.css$/i, "");
+						await saveTheme({
+							...parseThemeMeta(css, {name: filename || undefined}),
+							css,
+							enabled: true,
+						});
+						await renderThemeList();
+					} catch {
+						alert(I18n.localuser.themeImportFailed());
+					}
+				};
+				importRow.append(urlInput, importBtn);
+				iface.addHTMLArea(importRow);
+
+				const drop = document.createElement("div");
+				drop.classList.add("themeDropZone");
+				drop.textContent = I18n.localuser.dropThemeHere();
+				const fileInput = document.createElement("input");
+				fileInput.type = "file";
+				fileInput.accept = ".css,text/css";
+				fileInput.multiple = true;
+				fileInput.hidden = true;
+				drop.onclick = () => fileInput.click();
+				fileInput.onchange = () => {
+					void importThemeFiles([...(fileInput.files ?? [])]).then(() => {
+						fileInput.value = "";
+					});
+				};
+				drop.ondragover = (e) => {
+					e.preventDefault();
+					drop.classList.add("dragover");
+				};
+				drop.ondragleave = () => drop.classList.remove("dragover");
+				drop.ondrop = (e) => {
+					e.preventDefault();
+					drop.classList.remove("dragover");
+					void importThemeFiles([...(e.dataTransfer?.files ?? [])]);
+				};
+				const importThemeFiles = async (files: File[]) => {
+					let imported = false;
+					for (const file of files) {
+						if (!file.name.toLowerCase().endsWith(".css")) continue;
+						const css = await file.text();
+						if (!css.trim()) continue;
+						await saveTheme({
+							...parseThemeMeta(css, {
+								name: file.name.replace(/\.css$/i, ""),
+							}),
+							css,
+							enabled: true,
+						});
+						imported = true;
+					}
+					if (imported) await renderThemeList();
+				};
+				document.body.append(fileInput);
+				iface.addHTMLArea(drop);
+			}
+		}
+
 		settings.addSection(
 			sectionLabel("settingsCategories.user.developerOptions", "Developer Options"),
 		);
@@ -4495,10 +4810,6 @@ class Localuser {
 				openDevTools(this);
 			});
 
-			devSettings.addButtonInput("", I18n.devSettings.uiGallery(), () => {
-				openUiGallery(this);
-			});
-
 			devSettings.addButtonInput("", I18n.devSettings.clearWellKnowns(), async () => {
 				const users = getUserInfos().users;
 				const freshUrls = await Promise.all(
@@ -4506,8 +4817,12 @@ class Localuser {
 						const serverurls = users[uid].serverurls;
 						const key = serverurls.value ?? serverurls.wellknown ?? serverurls.api;
 						const fresh = await getapiurls(key);
+						const sameHost =
+							!!fresh &&
+							parseHttpUrl(fresh.api)?.origin === parseHttpUrl(serverurls.api)?.origin &&
+							parseHttpUrl(fresh.gateway)?.origin === parseHttpUrl(serverurls.gateway)?.origin;
 						console.log(key, fresh);
-						return [uid, fresh] as const;
+						return [uid, sameHost ? fresh : serverurls] as const;
 					}),
 				);
 				updateUserInfos((info) => {
@@ -4955,46 +5270,12 @@ class Localuser {
 		}
 	}
 
-	async makeGifBox(rect: DOMRect) {
-		interface fullgif {
-			id: string;
-			title: string;
-			url: string;
-			src: string;
-			gif_src: string;
-			width: number;
-			height: number;
-			preview: string;
-		}
-		const menu = document.createElement("div");
-		menu.classList.add("flexttb", "gifmenu");
-		menu.style.bottom = getViewportHeight() - rect.top + 15 + "px";
-		menu.style.right = window.innerWidth - rect.right + "px";
-		document.body.append(menu);
-		Contextmenu.keepOnScreen(menu);
-		Contextmenu.declareMenu(menu);
-
-		const providers = this.gifProviders.length ? this.gifProviders : ["klipy"];
-		let selectedProvider = providers[0];
-
-		const showGifError = () => {
-			menu.textContent = "";
-			const errDiv = document.createElement("div");
-			errDiv.style.margin = "auto";
-			errDiv.style.padding = "16px";
-			errDiv.style.textAlign = "center";
-			const msg = document.createElement("p");
-			msg.textContent = I18n.failedToLoadGifs();
-			errDiv.appendChild(msg);
-			const link = document.createElement("a");
-			link.href = "https://sbar.fyi/articles/tenor-migration";
-			link.target = "_blank";
-			link.rel = "noopener noreferrer";
-			link.textContent = I18n.tenorMigrationInfo();
-			errDiv.appendChild(link);
-			menu.appendChild(errDiv);
-		};
-		const fetchTrending = async (provider: string) => {
+	prefetchGifs(provider: string): Promise<gifTrending | undefined> {
+		const cached = this.gifTrendingCache.get(provider);
+		if (cached) return Promise.resolve(cached);
+		const pending = this.gifTrendingPending.get(provider);
+		if (pending) return pending;
+		const promise = (async () => {
 			try {
 				const res = await fetch(
 					this.info.api +
@@ -5005,21 +5286,65 @@ class Localuser {
 						]),
 					{headers: this.headers},
 				);
-				if (!res.ok) {
-					showGifError();
-					return undefined;
-				}
-				return (await res.json()) as {
-					categories: {name: string; src: string}[];
-					gifs: [fullgif];
-				};
+				if (!res.ok) return undefined;
+				const data = (await res.json()) as gifTrending;
+				this.gifTrendingCache.set(provider, data);
+				return data;
 			} catch {
-				showGifError();
-				return;
+				return undefined;
+			} finally {
+				this.gifTrendingPending.delete(provider);
 			}
+		})();
+		this.gifTrendingPending.set(provider, promise);
+		return promise;
+	}
+
+	/**
+	 * Opens the GIF picker and resolves with the url of the gif the user picked, or null if the picker was closed without picking anything.
+	 * @param centered opens the picker in the middle of the screen
+	 */
+	async gifPicker(rect: DOMRect, centered = false): Promise<string | null> {
+		let resolveGif!: (src: string | null) => void;
+		const picked = new Promise<string | null>((res) => (resolveGif = res));
+		const menu = document.createElement("div");
+		menu.classList.add("flexttb", "gifmenu");
+		if (centered) {
+			menu.classList.add("center");
+		} else {
+			menu.style.bottom = getViewportHeight() - rect.top + 15 + "px";
+			menu.style.right = window.innerWidth - rect.right + "px";
+		}
+		document.body.append(menu);
+		Contextmenu.keepOnScreen(menu);
+		Contextmenu.declareMenu(menu);
+		const observer = new MutationObserver(() => {
+			if (!document.contains(menu)) {
+				observer.disconnect();
+				resolveGif(null);
+			}
+		});
+		observer.observe(document.body, {childList: true});
+
+		const providers = this.gifProviders.length ? this.gifProviders : ["klipy"];
+		let selectedProvider = providers[0];
+
+		const makeLoading = () => {
+			const loading = document.createElement("div");
+			loading.classList.add("loading-indicator", "flexltr");
+			loading.style.margin = "auto";
+			for (let i = 0; i < 3; i++) {
+				const dot = document.createElement("span");
+				dot.classList.add("dot");
+				loading.append(dot);
+			}
+			return loading;
 		};
-		let trending = await fetchTrending(selectedProvider);
-		if (!trending) return;
+		const showLoading = () => {
+			menu.textContent = "";
+			menu.append(makeLoading());
+		};
+
 		const gifbox = document.createElement("div");
 		gifbox.classList.add("gifbox");
 		const search = document.createElement("input");
@@ -5082,29 +5407,55 @@ class Localuser {
 				gifs.append(div);
 
 				div.onclick = () => {
-					if (this.focusChannel) {
-						this.focusChannel.sendMessage(gif.src, {
-							embeds: [],
-							attachments: [],
-							sticker_ids: [],
-							replyingto: this.focusChannel.replyingto,
-						});
-						menu.remove();
-						this.focusChannel.replyingto = null;
-					}
+					observer.disconnect();
+					resolveGif(gif.src);
+					menu.remove();
 				};
 			}
 			gifs.style.height = (right == Infinity ? left : Math.max(left, right)) + "px";
 		};
+		let retryAction: () => void = () => void loadTrending(selectedProvider);
+		const showGifError = () => {
+			menu.textContent = "";
+			const errDiv = document.createElement("div");
+			errDiv.style.margin = "auto";
+			errDiv.style.padding = "16px";
+			errDiv.style.textAlign = "center";
+			const msg = document.createElement("p");
+			msg.textContent = I18n.failedToLoadGifs();
+			errDiv.appendChild(msg);
+			const link = document.createElement("a");
+			link.href = "https://sbar.fyi/articles/tenor-migration";
+			link.target = "_blank";
+			link.rel = "noopener noreferrer";
+			link.textContent = I18n.tenorMigrationInfo();
+			errDiv.appendChild(link);
+			const retryBtn = document.createElement("button");
+			retryBtn.textContent = I18n.message.retry();
+			retryBtn.onclick = (e) => {
+				e.stopImmediatePropagation();
+				void retryAction();
+			};
+			errDiv.appendChild(retryBtn);
+			menu.appendChild(errDiv);
+		};
 		const searchBox = async (provider: string) => {
-			gifs.remove();
+			retryAction = () => void searchBox(provider);
 			if (search.value === "") {
-				menu.append(gifbox);
+				gifs.remove();
 				gifs = gifbox;
+				if (!gifbox.isConnected) menu.append(gifbox);
 				return;
 			}
+			gifs.remove();
 			gifs = document.createElement("div");
 			gifs.classList.add("gifbox");
+			gifs.append(makeLoading());
+			if (!search.isConnected) {
+				menu.textContent = "";
+				menu.append(...(tabBar ? [tabBar] : []), search);
+			}
+			gifbox.remove();
 			menu.append(gifs);
 			const sValue = search.value;
 			let gifReturns: fullgif[];
@@ -5148,17 +5499,66 @@ class Localuser {
 
 		let tabBar: HTMLDivElement | undefined;
 		const tabButtons: HTMLButtonElement[] = [];
-		const switchProvider = async (provider: string) => {
-			selectedProvider = provider;
-			tabButtons.forEach((btn, i) => {
-				btn.classList.toggle("active", providers[i] === provider);
-			});
-			search.placeholder = I18n.searchGifs(provider);
-			const newTrending = await fetchTrending(provider);
-			if (!newTrending) return;
-			trending = newTrending;
+		if (providers.length > 1) {
+			tabBar = document.createElement("div");
+			tabBar.classList.add("gifProviderTabs");
+			for (const provider of providers) {
+				const btn = document.createElement("button");
+				btn.textContent = provider;
+				btn.classList.toggle("active", provider === selectedProvider);
+				btn.onclick = () => switchProvider(provider);
+				tabBar.append(btn);
+				tabButtons.push(btn);
+			}
+		}
+
+		const addFavsEntry = async () => {
+			const favs = this.favorites.favoriteGifs();
+			if (favs.length) {
+				favs.forEach(async (_) => (_.src = await this.refreshIfNeeded(_.src)));
+
+				const div = document.createElement("div");
+				div.classList.add("gifPreviewBox");
+				const img = document.createElement("img");
+				img.src = favs[0].src;
+				img.src = await this.refreshIfNeeded(img.src);
+				const title = document.createElement("span");
+				title.textContent = I18n.favoriteGifs();
+				div.append(img, title);
+				gifbox.append(div);
+				div.onclick = (e) => {
+					e.stopImmediatePropagation();
+					search.remove();
+					gifs.remove();
+					gifs = document.createElement("div");
+					gifs.classList.add("gifbox");
+
+					const div = document.createElement("div");
+					div.classList.add("flexltr", "title");
+
+					const back = document.createElement("span");
+					back.classList.add("svg-leftArrow");
+					back.onclick = (e) => {
+						e.stopImmediatePropagation();
+						div.remove();
+						gifs.remove();
+						gifs = gifbox;
+						menu.append(search, gifbox);
+					};
+
+					const title = document.createElement("h3");
+					title.textContent = I18n.favoriteGifs();
+					div.append(back, title);
+
+					menu.append(div, gifs);
+					placeGifs(gifs, favs);
+				};
+			}
+		};
+		const renderTrending = (provider: string, data: gifTrending) => {
 			gifbox.textContent = "";
-			for (const category of trending!.categories) {
+			void addFavsEntry();
+			for (const category of data.categories) {
 				const div = document.createElement("div");
 				div.classList.add("gifPreviewBox");
 				const img = document.createElement("img");
@@ -5173,81 +5573,47 @@ class Localuser {
 					searchBox(provider);
 				};
 			}
-			if (search.value !== "") {
-				searchBox(provider);
-			}
 		};
-		if (providers.length > 1) {
-			tabBar = document.createElement("div");
-			tabBar.classList.add("gifProviderTabs");
-			for (const provider of providers) {
-				const btn = document.createElement("button");
-				btn.textContent = provider;
-				btn.classList.toggle("active", provider === selectedProvider);
-				btn.onclick = () => switchProvider(provider);
-				tabBar.append(btn);
-				tabButtons.push(btn);
+		const switchProvider = async (provider: string) => {
+			selectedProvider = provider;
+			tabButtons.forEach((btn, i) => {
+				btn.classList.toggle("active", providers[i] === provider);
+			});
+			search.placeholder = I18n.searchGifs(provider);
+			await loadTrending(provider);
+		};
+		const loadTrending = async (provider: string) => {
+			retryAction = () => void loadTrending(provider);
+			const cached = this.gifTrendingCache.get(provider);
+			if (!cached) showLoading();
+			const data = cached ?? (await this.prefetchGifs(provider));
+			if (!data) {
+				showGifError();
+				return false;
 			}
-		}
-
-		const favs = this.favorites.favoriteGifs();
-		if (favs.length) {
-			favs.forEach(async (_) => (_.src = await this.refreshIfNeeded(_.src)));
-
-			const div = document.createElement("div");
-			div.classList.add("gifPreviewBox");
-			const img = document.createElement("img");
-			img.src = favs[0].src;
-			img.src = await this.refreshIfNeeded(img.src);
-			const title = document.createElement("span");
-			title.textContent = I18n.favoriteGifs();
-			div.append(img, title);
-			gifbox.append(div);
-			div.onclick = (e) => {
-				e.stopImmediatePropagation();
-				search.remove();
-				gifs.remove();
-				gifs = document.createElement("div");
-				gifs.classList.add("gifbox");
-
-				const div = document.createElement("div");
-				div.classList.add("flexltr", "title");
-
-				const back = document.createElement("span");
-				back.classList.add("svg-leftArrow");
-				back.onclick = (e) => {
-					e.stopImmediatePropagation();
-					div.remove();
-					gifs.remove();
-					gifs = gifbox;
-					menu.append(search, gifbox);
-				};
-
-				const title = document.createElement("h3");
-				title.textContent = I18n.favoriteGifs();
-				div.append(back, title);
-
-				menu.append(div, gifs);
-				placeGifs(gifs, favs);
-			};
-		}
-		for (const category of trending!.categories) {
-			const div = document.createElement("div");
-			div.classList.add("gifPreviewBox");
-			const img = document.createElement("img");
-			img.src = category.src;
-			const title = document.createElement("span");
-			title.textContent = category.name;
-			div.append(img, title);
-			gifbox.append(div);
-			div.onclick = (e) => {
-				e.stopImmediatePropagation();
-				search.value = category.name;
-				searchBox(selectedProvider);
-			};
-		}
-		menu.append(...(tabBar ? [tabBar] : []), search, gifbox);
+			menu.textContent = "";
+			menu.append(...(tabBar ? [tabBar] : []), search, gifbox);
+			gifs = gifbox;
+			renderTrending(provider, data);
+			if (search.value !== "") void searchBox(provider);
+			return true;
+		};
+		void loadTrending(selectedProvider);
 		search.focus();
+		return picked;
+	}
+	async makeGifBox(rect: DOMRect) {
+		const src = await this.gifPicker(rect);
+		if (src === null) return;
+		if (this.focusChannel) {
+			this.focusChannel.sendMessage(src, {
+				embeds: [],
+				attachments: [],
+				sticker_ids: [],
+				replyingto: this.focusChannel.replyingto,
+			});
+			this.focusChannel.replyingto = null;
+		}
 	}
 	async TBEmojiMenu(rect: DOMRect) {
 		const typebox = document.getElementById("typebox") as CustomHTMLDivElement;

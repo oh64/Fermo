@@ -278,11 +278,7 @@ export function renderTracesTab(localuser: Localuser | undefined): {
 	);
 
 	const flameControls = el("div", "devTraceControlGroup");
-	const zoomOutButton = el(
-		"button",
-		"devTraceBtn",
-		I18n.devTools.zoomOut(),
-	) as HTMLButtonElement;
+	const zoomOutButton = el("button", "devTraceBtn", I18n.devTools.zoomOut()) as HTMLButtonElement;
 	tipify(zoomOutButton, I18n.devTools.tipZoomOut());
 	zoomOutButton.disabled = true;
 	zoomOutButton.onclick = () => {
@@ -438,9 +434,8 @@ export function renderTracesTab(localuser: Localuser | undefined): {
 		const started = performance.now();
 		showLoading(true, I18n.devTools.traceLoading(fmtBytes(0)));
 		clearPane();
-		void request(
-			{type: "loadFile", file},
-			(loaded) => showLoading(true, I18n.devTools.traceLoading(fmtBytes(loaded))),
+		void request({type: "loadFile", file}, (loaded) =>
+			showLoading(true, I18n.devTools.traceLoading(fmtBytes(loaded))),
 		).then((msg) => onLoaded(msg, Math.round(performance.now() - started)));
 	}
 
@@ -714,7 +709,10 @@ export function renderTracesTab(localuser: Localuser | undefined): {
 
 	type LaidNode = {x: number; w: number; rec: FlatNode};
 
-	function layoutFlame(nodes: FlatNode[], width: number): {
+	function layoutFlame(
+		nodes: FlatNode[],
+		width: number,
+	): {
 		levels: LaidNode[][];
 		maxDepth: number;
 	} {

@@ -77,6 +77,34 @@ export function isAssignableJsonKey(target: object, key: string): boolean {
 	return true;
 }
 
+export function clampHeartbeatInterval(value: unknown, fallback = 30000): number {
+	const ms = Number(value);
+	if (!Number.isFinite(ms)) return fallback;
+	return Math.min(120000, Math.max(5000, ms));
+}
+
+export function hasOwnKey(obj: object, key: string | number | symbol): boolean {
+	return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+export function ownGet(obj: object, key: string | number | symbol): any {
+	if (!hasOwnKey(obj, key)) return undefined;
+	return (obj as {[key: string | symbol]: unknown})[key as any];
+}
+
+export function ownSet(obj: object, key: string | number | symbol, value: unknown): boolean {
+	if (typeof key === "string" && isUnsafeJsonKey(key)) return false;
+	(obj as {[key: string | symbol]: unknown})[key as any] = value;
+	return true;
+}
+
+export function ownSlot(obj: object, key: string | number | symbol): any {
+	if (!hasOwnKey(obj, key)) {
+		if (!ownSet(obj, key, {})) return {};
+	}
+	return ownGet(obj, key);
+}
+
 /** A random base32 string */
 export function randomBase32(length: number): string {
 	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

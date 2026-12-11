@@ -21,15 +21,15 @@ npm ci
 npm run start
 ```
 
-`npm run start` builds Fermo and then serves it! 
+`npm run start` builds Fermo and then serves it!
 Then open <http://localhost:8080>, it should work.
 
 ### Configuration
 
-| Variable | Default   | Description                                    |
-| -------- | --------- | ---------------------------------------------- |
+| Variable | Default   | Description                                                                   |
+| -------- | --------- | ----------------------------------------------------------------------------- |
 | `PORT`   | `8080`    | Port to listen on (can also be the first CLI argument: `node server.js 3000`) |
-| `HOST`   | `0.0.0.0` | Address to bind to                             |
+| `HOST`   | `0.0.0.0` | Address to bind to                                                            |
 
 Example:
 
@@ -74,10 +74,10 @@ Then open <http://localhost:8080>.
 
 ### Configuration
 
-| Variable          | Default    | Description                                          |
-| ----------------- | ---------- | ---------------------------------------------------- |
-| `PORT`            | `8080`     | Port the server listens on (inside the container)    |
-| `HOST`            | `0.0.0.0`  | Address the server binds to                          |
+| Variable | Default   | Description                                       |
+| -------- | --------- | ------------------------------------------------- |
+| `PORT`   | `8080`    | Port the server listens on (inside the container) |
+| `HOST`   | `0.0.0.0` | Address the server binds to                       |
 
 Example serving on port 3000:
 
@@ -117,10 +117,10 @@ This produces the site in `./dist/webpage`, that is the only directory you need 
 
 Fermo is a multi-page app with a few client-side routes. You need **rewrites** (serve a different file while keeping the URL), **not redirects**:
 
-| Match         | Rewrite to    |
-| ------------- | ------------- |
-| `/channels/*` | `/app.html`   |
-| `/invite/*`   | `/invite.html`|
+| Match         | Rewrite to       |
+| ------------- | ---------------- |
+| `/channels/*` | `/app.html`      |
+| `/invite/*`   | `/invite.html`   |
 | `/template/*` | `/template.html` |
 
 Everything else is served as a plain static file.
@@ -177,7 +177,7 @@ rewrite /template/* /template.html
 
 ### A note on the service worker
 
-Fermo ships a service worker that performs these rewrites client-side, so the app will *mostly* work even without any server configuration, but deep links may briefly show a 404, and first-time visitors won't benefit. Configuring the rewrites properly is still recommended.
+Fermo ships a service worker that performs these rewrites client-side, so the app will _mostly_ work even without any server configuration, but deep links may briefly show a 404, and first-time visitors won't benefit. Configuring the rewrites properly is still recommended.
 
 ---
 
@@ -185,17 +185,17 @@ Fermo ships a service worker that performs these rewrites client-side, so the ap
 
 These are read at **build time** (`npm run build` or the Docker build), wherever you host the result:
 
-| Variable                        | Description                                  |
-| ------------------------------- | -------------------------------------------- |
-| `VER`                           | Build version written to `getupdates` (defaults to the git commit) |
-| `FORCELOCALINSTANCE=1`          | Use the local `instances.json` instead of the Spacebar Explorer instance list |
-| `VITE_SENTRY_DSN`               | Enable Sentry error reporting                |
-| `VITE_SENTRY_TUNNEL`            | Sentry tunnel URL                            |
-| `VITE_SENTRY_ENVIRONMENT`       | Sentry environment name                      |
-| `VITE_SENTRY_TRACES_SAMPLE_RATE`| Sentry traces sample rate                    |
-| `VITE_OP_CLIENT_ID`             | OpenPanel client ID                          |
-| `VITE_OP_API_URL`               | OpenPanel API URL                            |
-| `VITE_OP_REPLAY_SAMPLE_RATE`    | OpenPanel replay sample rate                 |
+| Variable                         | Description                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| `VER`                            | Build version written to `getupdates` (defaults to the git commit)            |
+| `FORCELOCALINSTANCE=1`           | Use the local `instances.json` instead of the Spacebar Explorer instance list |
+| `VITE_SENTRY_DSN`                | Enable Sentry error reporting                                                 |
+| `VITE_SENTRY_TUNNEL`             | Sentry tunnel URL                                                             |
+| `VITE_SENTRY_ENVIRONMENT`        | Sentry environment name                                                       |
+| `VITE_SENTRY_TRACES_SAMPLE_RATE` | Sentry traces sample rate                                                     |
+| `VITE_OP_CLIENT_ID`              | OpenPanel client ID                                                           |
+| `VITE_OP_API_URL`                | OpenPanel API URL                                                             |
+| `VITE_OP_REPLAY_SAMPLE_RATE`     | OpenPanel replay sample rate                                                  |
 
 Runtime variables (`PORT`, `HOST`) are only used by the [Node server](#hosting-with-node) and the [Docker image](#docker).
 

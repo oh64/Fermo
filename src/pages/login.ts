@@ -1,4 +1,5 @@
 import {InstanceInfo, Specialuser, adduser, getInstanceUrls} from "../utils/utils.js";
+import type {InstanceUrls} from "../utils/utils.js";
 import {I18n} from "../i18n.js";
 import {Dialog, Form, FormError} from "../app/settings.js";
 import {makeRegister} from "./register.js";
@@ -82,11 +83,11 @@ export async function makeLogin(
 		(res) => {
 			if ("token" in res && typeof res.token == "string") {
 				const u = adduser({
-					serverurls: getInstanceUrls(),
-					email: email.value,
+					serverurls: submittedUrls ?? getInstanceUrls(),
+					email: submittedName ?? email.value,
 					token: res.token,
 				});
-				u.username = email.value;
+				u.username = submittedName ?? email.value;
 				if (handle) {
 					handle(u);
 					dialog.hide();
@@ -131,12 +132,22 @@ export async function makeLogin(
 		status.classList.add("verify", "loginInstanceStatus");
 		const label = document.createElement("span");
 		label.textContent = I18n.htmlPages.instanceField() + " ";
-		status.append(label, picker.verify);
+		const host = document.createElement("span");
+		host.classList.add("loginInstanceHost");
+		picker.hostDisplay = host;
+		status.append(label, host, picker.verify);
+		picker.updateHostDisplay();
 		return status;
 	});
 
 	const email = form.addTextInput(I18n.htmlPages.emailField(), "login");
 	const password = form.addTextInput(I18n.htmlPages.pwField(), "password", {password: true});
+	let submittedName: string | undefined;
+	let submittedUrls: InstanceUrls | null | undefined;
+	form.addPreprocessor(() => {
+		submittedName = email.value;
+		submittedUrls = getInstanceUrls();
+	});
 	form.addCaptcha();
 	const a = document.createElement("a");
 	a.onclick = () => {

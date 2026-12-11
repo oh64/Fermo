@@ -7,6 +7,7 @@ import {
 	voiceStatus,
 	webRTCSocket,
 } from "../ui/jsontypes.js";
+import {clampHeartbeatInterval} from "../utils/safety.js";
 function forceVideo(video: HTMLVideoElement) {
 	video.controls = false;
 	//TODO loading?
@@ -126,6 +127,8 @@ class VoiceFactory {
 				stream_key,
 			},
 		});
+		this.islive = false;
+		this.liveStream = undefined;
 	}
 	live = new Map<string, (res: Voice) => void>();
 	steamTokens = new Map<string, Promise<[string, string]>>();
@@ -407,7 +410,7 @@ class Voice {
 					setTimeout(this.sendAlive.bind(this), this.timeout);
 					break;
 				case 8:
-					this.timeout = json.d.heartbeat_interval;
+					this.timeout = clampHeartbeatInterval(json.d.heartbeat_interval, 30000);
 					setTimeout(this.sendAlive.bind(this), 1000);
 					break;
 				case 12:
@@ -1465,6 +1468,12 @@ a=rtcp-mux\r`;
 		for (const thing of this.liveMap) {
 			this.leaveLive(thing[0]);
 		}
+		for (const [user, pending] of [...this.voiceMap]) {
+			if (this.liveMap.has(user)) continue;
+			pending.leave();
+			this.voiceMap.delete(user);
+			this.onLeaveStream(user);
+		}
 		if (!this.settings.stream) {
 			this.onMemberChange(this.userid, false);
 		}
@@ -1494,6 +1503,11 @@ a=rtcp-mux\r`;
 		if (this.cammera) this.cammera.stop();
 		this.cammera = undefined;
 		this.cam = undefined;
+		if (this.userid === this.owner.settings.id) {
+			this.owner.liveStream?.getTracks().forEach((track) => track.stop());
+			this.owner.liveStream = undefined;
+			this.owner.islive = false;
+		}
 		console.log(this);
 	}
 }

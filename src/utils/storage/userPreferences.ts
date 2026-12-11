@@ -44,8 +44,28 @@ export class UserPreferences {
 	notificationVolume: number = 75;
 	customNotificationSounds: NotificationSoundConfig[] = [];
 
+	// layout
+	guildListSide: "left" | "right" = "left";
+	channelListSide: "left" | "right" = "left";
+	memberListSide: "left" | "right" = "right";
+
+	// themes
+	autoThemeUpdates: boolean = false;
+
+	// privacy
+	clickToLoadRemoteMedia: boolean = false;
+
 	constructor(init?: Partial<UserPreferences>) {
 		Object.assign(this, init);
+	}
+}
+
+export function clickToLoadRemoteMediaEnabled(): boolean {
+	try {
+		const prefs = readStorageJson<Partial<UserPreferences>>("userPreferences", {});
+		return prefs.clickToLoadRemoteMedia === true;
+	} catch {
+		return false;
 	}
 }
 

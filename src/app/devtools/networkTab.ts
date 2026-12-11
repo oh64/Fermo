@@ -42,9 +42,7 @@ function headersSection(title: string, headers: [string, string][]): HTMLElement
 	const wrap = el("div", "devNetSection");
 	wrap.append(el("h4", "devNetSectionTitle", title));
 	const pre = document.createElement("pre");
-	pre.textContent = headers.length
-		? headers.map(([k, v]) => `${k}: ${v}`).join("\n")
-		: "(none)";
+	pre.textContent = headers.length ? headers.map(([k, v]) => `${k}: ${v}`).join("\n") : "(none)";
 	wrap.append(pre);
 	return wrap;
 }
@@ -101,10 +99,19 @@ export function renderNetworkTab(): {element: HTMLElement; destroy: () => void} 
 	searchInput.classList.add("devNetSearch");
 
 	kindFilter.select.onchange = () => ((filters.kind = kindFilter.select.value), scheduleRender());
-	methodFilter.select.onchange = () => ((filters.method = methodFilter.select.value), scheduleRender());
-	statusFilter.select.onchange = () => ((filters.status = statusFilter.select.value), scheduleRender());
+	methodFilter.select.onchange = () => (
+		(filters.method = methodFilter.select.value),
+		scheduleRender()
+	);
+	statusFilter.select.onchange = () => (
+		(filters.status = statusFilter.select.value),
+		scheduleRender()
+	);
 	hostFilter.select.onchange = () => ((filters.host = hostFilter.select.value), scheduleRender());
-	searchInput.oninput = () => ((filters.search = searchInput.value.trim().toLowerCase()), scheduleRender());
+	searchInput.oninput = () => (
+		(filters.search = searchInput.value.trim().toLowerCase()),
+		scheduleRender()
+	);
 
 	const followLabel = el("label", "devNetFollow");
 	const followInput = document.createElement("input");
@@ -219,9 +226,7 @@ export function renderNetworkTab(): {element: HTMLElement; destroy: () => void} 
 				const time = el(
 					"span",
 					"devNetTime",
-					entry.durationMs === undefined
-						? I18n.devTools.pending()
-						: entry.durationMs + "ms",
+					entry.durationMs === undefined ? I18n.devTools.pending() : entry.durationMs + "ms",
 				);
 				row.append(method, status, path, time);
 			} else {
@@ -294,9 +299,7 @@ export function renderNetworkTab(): {element: HTMLElement; destroy: () => void} 
 					[
 						`URL: ${net.url}`,
 						`Method: ${net.method}`,
-						net.error
-							? `Error: ${net.error}`
-							: `Status: ${net.status} ${net.statusText ?? ""}`,
+						net.error ? `Error: ${net.error}` : `Status: ${net.status} ${net.statusText ?? ""}`,
 					].join("\n"),
 				),
 				section(I18n.devTools.detail.timing(), `Duration: ${net.durationMs ?? "?"}ms`),

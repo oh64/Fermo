@@ -1,7 +1,8 @@
 import {I18n} from "../i18n.js";
 import {AccountSwitcher} from "../utils/switcher.js";
 import {createImg, getBulkUsers} from "../utils/utils.js";
-import {setUserInfos} from "../utils/storage/userInfos.js";
+import {getUserInfos, setUserInfos} from "../utils/storage/userInfos.js";
+import {hasOwnKey} from "../utils/safety.js";
 import {findJoinableAccounts} from "../utils/instanceJoin.js";
 if (window.location.pathname.startsWith("/invite"))
 	(async () => {
@@ -95,6 +96,10 @@ if (window.location.pathname.startsWith("/invite"))
 			}).then(() => {
 				users.currentuser = user.uid;
 				sessionStorage.setItem("currentuser", user.uid);
+				const fresh = getUserInfos();
+				for (const uid of Object.keys(users.users)) {
+					if (!hasOwnKey(fresh.users, uid)) delete users.users[uid];
+				}
 				setUserInfos(users);
 				window.location.href = "/channels/" + guildinfo.id;
 			});
