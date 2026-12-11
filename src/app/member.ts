@@ -227,10 +227,12 @@ class Member extends SnowFlake {
 			const hypomember = this.clone();
 
 			let color: string;
+			let regenId = 0;
 			async function regen() {
-				hypotheticalProfile.textContent = "";
+				const id = ++regenId;
 				const hypoprofile = await hypomember.user.buildprofile(-1, -1, hypomember);
-
+				if (id !== regenId) return;
+				hypotheticalProfile.textContent = "";
 				hypotheticalProfile.appendChild(hypoprofile);
 			}
 			regen();
@@ -346,9 +348,13 @@ class Member extends SnowFlake {
 			});
 
 			settingsLeft.addButtonInput("", I18n.member.resetGuildProfile(), () => {
-				this.updatepfp(null);
+				fetch(this.info.api + `/guilds/${this.guild.id}/members/${this.id}`, {
+					method: "PATCH",
+					headers: this.headers,
+					body: JSON.stringify({avatar: null, nick: null}),
+				});
 				this.updatebanner(null);
-				this.updateProfile({nick: null, bio: null, pronouns: null, accent_color: null});
+				this.updateProfile({bio: null, pronouns: null, accent_color: null});
 				file = null;
 				bfile = null;
 				nick = "";

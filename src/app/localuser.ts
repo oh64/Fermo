@@ -3308,10 +3308,13 @@ class Localuser {
 			let newbio: string | undefined;
 			const hypouser = this.user.clone();
 			let color: string;
+			let regenId = 0;
 			async function regen() {
-				hypotheticalProfile.textContent = "";
+				const id = ++regenId;
 				const hypoprofile = await hypouser.buildprofile(-1, -1);
 
+				if (id !== regenId) return;
+				hypotheticalProfile.textContent = "";
 				hypotheticalProfile.appendChild(hypoprofile);
 			}
 			regen();

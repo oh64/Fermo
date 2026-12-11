@@ -41,9 +41,12 @@ class ImagesDisplay {
 		let baseHeight = 0;
 		const refreshBaseSize = () => {
 			if (!imageElement) return;
+			const transform = imageElement.style.transform;
+			imageElement.style.transform = "";
 			const rect = imageElement.getBoundingClientRect();
 			baseWidth = rect.width;
 			baseHeight = rect.height;
+			imageElement.style.transform = transform;
 		};
 		const clampTranslate = () => {
 			if (!baseWidth || !baseHeight) return;
@@ -190,11 +193,19 @@ class ImagesDisplay {
 		};
 
 		if (imageElement) {
-			imageElement.addEventListener("load", () => {
-				reset();
-			});
+			let initialized = false;
+			const onLoad = () => {
+				if (!initialized) {
+					initialized = true;
+					reset();
+					return;
+				}
+				refreshBaseSize();
+				updateTransform();
+			};
+			imageElement.addEventListener("load", onLoad);
 			if (imageElement.complete) {
-				reset();
+				onLoad();
 			}
 		}
 
