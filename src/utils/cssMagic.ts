@@ -86,7 +86,7 @@ export function unnest(str: string, check = true) {
 			}
 		}
 	}
-	if (last) alert("huh");
+	if (last) console.warn("cssMagic: unclosed rule while unnesting");
 	console.log(specificity);
 	return specificity.join("\n");
 }
@@ -99,7 +99,7 @@ export function fix() {
 					_.href.endsWith("/style.css"),
 				);
 				if (!link) {
-					alert("link not found");
+					console.warn("cssMagic: style.css link not found");
 					return;
 				}
 				const css = unnest(txt);

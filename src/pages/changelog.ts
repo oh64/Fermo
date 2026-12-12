@@ -23,7 +23,7 @@ You can now import and manage themes?!
 Head over to Fermo's Application Settings, and there you go! You can import, create, and manage your themes, and even customize the layout to make Fermo look and feel exactly the way you want!
 ![themes](./changelog/themes-settings.webp)
 
-You can also choose to load media from other servers only after clicking on it, if you want some extra privacy (Spacebar doesn't proxy embeds or remote images)!
+You can also choose to load media from other servers only after clicking on it, if you want some extra privacy!
 
 We've also fixed a lot of things to improve your safety and overall experience.
 

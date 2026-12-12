@@ -26,6 +26,12 @@ import {
 	saveTheme,
 	setThemeEnabled,
 } from "../services/themes.js";
+import {
+	fetchThemeStore,
+	installTheme,
+	storeEnabled,
+	type StoreThemeEntry,
+} from "../services/themeStore.js";
 import {getUserInfos, setUserInfos, updateUserInfos} from "../utils/storage/userInfos.js";
 import {
 	channeljson,
@@ -45,7 +51,7 @@ import {
 	pollUpdateJson,
 } from "../ui/jsontypes.js";
 import {Member} from "./member.js";
-import {Dialog, Form, FormError, Options, Settings} from "./settings.js";
+import {Dialog, Form, FormError, Options, PopUp, Settings} from "./settings.js";
 import {getTextNodeAtPosition, MarkDown, saveCaretPosition} from "./markdown.js";
 import {Bot} from "./bot.js";
 import {Role} from "./role.js";
@@ -249,6 +255,7 @@ function makeOpenpanelAnalyticsWidget(
 }
 
 async function showOpenpanelAnalyticsPrompt(): Promise<void> {
+	if (__RM_SOVRAHI__) return;
 	const localSettings = getLocalSettings();
 	if (
 		localSettings.openpanelEnabled === false ||
@@ -444,8 +451,10 @@ class Localuser {
 				loading.classList.add("doneloading");
 				loading.classList.remove("loading");
 				await thisUser.init();
-				await showOpenpanelAnalyticsPrompt();
-				thisUser.identifyOpenpanelUser();
+				if (!__RM_SOVRAHI__) {
+					await showOpenpanelAnalyticsPrompt();
+					thisUser.identifyOpenpanelUser();
+				}
 				console.log("done loading");
 			} catch (e) {
 				console.error(e);
@@ -2076,6 +2085,7 @@ class Localuser {
 		}
 	}
 	identifyOpenpanelUser(trackingMode = getLocalSettings().openpanelAnalyticsMode): void {
+		if (__RM_SOVRAHI__) return;
 		setSentryUser({
 			id: this.user.id,
 			username: this.user.username,
@@ -2618,7 +2628,7 @@ class Localuser {
 					if (_.message) {
 						loading.hide();
 						full.show();
-						alert(_.errors.name._errors[0].message);
+						new PopUp(_.errors.name._errors[0].message).show();
 					} else {
 						loading.hide();
 						full.hide();
@@ -2648,7 +2658,7 @@ class Localuser {
 					if (_.message) {
 						loading.hide();
 						full.show();
-						alert(_.message);
+						new PopUp(_.message).show();
 						const htmlarea = buttons.htmlarea.deref();
 						if (htmlarea) buttons.generateHTMLArea(guildcreateFromTemplate, htmlarea);
 					} else {
@@ -3375,7 +3385,7 @@ class Localuser {
 						finput.setImage(URL.createObjectURL(cropped));
 						finput.onChange();
 					} catch {
-						alert(I18n.failedToLoadGifs());
+						new PopUp(I18n.failedToLoadGifs()).show();
 					}
 				});
 				menu.makemenu(rect.left, rect.bottom, undefined, undefined);
@@ -3545,16 +3555,16 @@ class Localuser {
 					d.options.addButtonInput("", I18n.add(), async () => {
 						if (!soundFile || !soundName.trim()) return;
 						if (!NotificationSoundManager.isAcceptedAudioFile(soundFile)) {
-							alert(
+							new PopUp(
 								sectionLabel(
 									"localuser.invalidSoundFormat",
 									"Please import an MP3, OGG or WebM file",
 								),
-							);
+							).show();
 							return;
 						}
 						if (soundFile.size > 4_000_000) {
-							alert(I18n.localuser.soundTooLarge());
+							new PopUp(I18n.localuser.soundTooLarge()).show();
 							return;
 						}
 						const trimmedName = soundName.trim();
@@ -3562,9 +3572,9 @@ class Localuser {
 							BUILTIN_NOTIFICATION_SOUNDS.some((s) => s.name === trimmedName) ||
 							prefs.customNotificationSounds.some((s) => s.name === trimmedName)
 						) {
-							alert(
+							new PopUp(
 								sectionLabel("localuser.soundNameTaken", "A sound with this name already exists"),
-							);
+							).show();
 							return;
 						}
 						try {
@@ -3581,12 +3591,12 @@ class Localuser {
 							d.hide();
 						} catch (error) {
 							console.error("[notificationSound] Could not store the sound", error);
-							alert(
+							new PopUp(
 								sectionLabel(
 									"localuser.soundStoreFailed",
 									"Could not store this sound, please try again with another file",
 								),
-							);
+							).show();
 						}
 					});
 					const center = d.show();
@@ -3599,9 +3609,9 @@ class Localuser {
 					async () => {
 						const name = getSoundNames()[select.index ?? selectedIndex];
 						if (!prefs.customNotificationSounds.some((sound) => sound.name === name)) {
-							alert(
+							new PopUp(
 								sectionLabel("localuser.removeBuiltinSound", "Only custom sounds can be removed"),
-							);
+							).show();
 							return;
 						}
 						await NotificationSoundManager.removeCustomSound(prefs, name);
@@ -4273,29 +4283,31 @@ class Localuser {
 				{defaultIndex: I18n.options().indexOf(I18n.lang)},
 			);
 
-			void getTranslateLanguages().then((languages) => {
-				const names = languages.map((lang) => lang.name);
-				const saveTranslationLang = (index: number) => {
-					const code = languages[index]?.code;
-					if (!code) return;
-					void setTranslationLang(code).then(() => {
-						void AutoTranslationService.refreshTargetLang();
+			if (!__RM_SOVRAHI__) {
+				void getTranslateLanguages().then((languages) => {
+					const names = languages.map((lang) => lang.name);
+					const saveTranslationLang = (index: number) => {
+						const code = languages[index]?.code;
+						if (!code) return;
+						void setTranslationLang(code).then(() => {
+							void AutoTranslationService.refreshTargetLang();
+						});
+					};
+					void getTranslationLang().then((currentLang) => {
+						const foundIndex = currentLang
+							? languages.findIndex((lang) => lang.code === currentLang)
+							: -1;
+						const defaultIndex = foundIndex === -1 ? 0 : foundIndex;
+						const select = langRegion.addSelect(
+							I18n.translation.translationLanguage(),
+							saveTranslationLang,
+							names,
+							{defaultIndex},
+						);
+						select.watchForChange(saveTranslationLang);
 					});
-				};
-				void getTranslationLang().then((currentLang) => {
-					const foundIndex = currentLang
-						? languages.findIndex((lang) => lang.code === currentLang)
-						: -1;
-					const defaultIndex = foundIndex === -1 ? 0 : foundIndex;
-					const select = langRegion.addSelect(
-						I18n.translation.translationLanguage(),
-						saveTranslationLang,
-						names,
-						{defaultIndex},
-					);
-					select.watchForChange(saveTranslationLang);
 				});
-			});
+			}
 			langRegion.addMDText(new MarkDown(I18n.translation.wantToHelpTranslate()));
 		}
 		{
@@ -4465,6 +4477,12 @@ class Localuser {
 					metaEl.classList.add("themeMeta");
 					metaEl.textContent = theme.author ? I18n.localuser.byAuthor(theme.author) : "";
 					info.append(nameEl, metaEl);
+					if (theme.description) {
+						const descEl = document.createElement("span");
+						descEl.classList.add("themeDesc");
+						descEl.textContent = theme.description;
+						info.append(descEl);
+					}
 					if (theme.fermoVersion && isOlderVersion(theme.fermoVersion, __FERMO_VERSION__)) {
 						const warnEl = document.createElement("span");
 						warnEl.classList.add("themeWarning");
@@ -4487,14 +4505,14 @@ class Localuser {
 			checkBtn.textContent = I18n.localuser.checkThemeUpdates();
 			checkBtn.onclick = async () => {
 				checkBtn.disabled = true;
-				const res = await checkThemeUpdates();
+				const res = await checkThemeUpdates({includeAll: true});
 				await renderThemeList();
 				checkBtn.disabled = false;
-				alert(
+				new PopUp(
 					res.updated.length
 						? I18n.localuser.themesUpdated(String(res.updated.length))
 						: I18n.localuser.themesUpToDate(),
-				);
+				).show();
 			};
 			const autoLabel = document.createElement("label");
 			autoLabel.classList.add("flexltr");
@@ -4559,6 +4577,86 @@ class Localuser {
 			}
 			{
 				iface.addTitle(I18n.localuser.themes());
+
+				const openThemeStore = () => {
+					const dialog = new Dialog(I18n.localuser.themeStore());
+					const list = document.createElement("div");
+					list.classList.add("themeStoreList");
+					dialog.options.addHTMLArea(list);
+					dialog.show();
+
+					const render = async () => {
+						list.textContent = "";
+						const status = document.createElement("div");
+						status.classList.add("themeStoreStatus");
+						status.textContent = I18n.localuser.themeStoreLoading();
+						list.append(status);
+						let entries: StoreThemeEntry[];
+						try {
+							entries = await fetchThemeStore();
+						} catch {
+							status.textContent = I18n.localuser.themeStoreFailed();
+							const retry = document.createElement("button");
+							retry.textContent = I18n.localuser.themeStoreRetry();
+							retry.onclick = () => void render();
+							list.append(retry);
+							return;
+						}
+						list.textContent = "";
+						if (!entries.length) {
+							list.textContent = I18n.localuser.noThemesInStore();
+							return;
+						}
+						const installed = await listThemes();
+						for (const entry of entries) {
+							const row = document.createElement("div");
+							row.classList.add("themeStoreRow");
+							const info = document.createElement("div");
+							info.classList.add("themeStoreInfo");
+							const nameEl = document.createElement("span");
+							nameEl.classList.add("themeName");
+							nameEl.textContent = entry.name;
+							const metaEl = document.createElement("span");
+							metaEl.classList.add("themeMeta");
+							metaEl.textContent = entry.author
+								? I18n.localuser.byAuthor(entry.author)
+								: "";
+							info.append(nameEl, metaEl);
+							if (entry.description) {
+								const descEl = document.createElement("span");
+								descEl.classList.add("themeDesc");
+								descEl.textContent = entry.description;
+								info.append(descEl);
+							}
+							const isInstalled = installed.some(
+								(_) => _.theme.updateURL === entry.url,
+							);
+							const btn = document.createElement("button");
+							btn.textContent = isInstalled
+								? I18n.localuser.installedTheme()
+								: I18n.localuser.installThemeBtn();
+							btn.disabled = isInstalled;
+							btn.onclick = async () => {
+								btn.disabled = true;
+								try {
+									await installTheme(entry);
+									btn.textContent = I18n.localuser.installedTheme();
+									await renderThemeList();
+								} catch {
+									btn.disabled = false;
+									new PopUp(I18n.localuser.themeImportFailed()).show();
+								}
+							};
+							row.append(info, btn);
+							list.append(row);
+						}
+					};
+					void render();
+				};
+
+				if (storeEnabled()) {
+					iface.addButtonInput("", I18n.localuser.openThemeStore(), openThemeStore);
+				}
 				iface.addHTMLArea(refreshBtn);
 				await renderThemeList();
 				iface.addHTMLArea(themeList);
@@ -4576,10 +4674,16 @@ class Localuser {
 					if (!url) return;
 					urlInput.value = "";
 					try {
-						const res = await fetch(url);
-						if (!res.ok) throw new Error(String(res.status));
-						const css = await res.text();
-						if (!css.trim()) throw new Error("empty");
+						let css = "";
+						try {
+							const res = await fetch(url);
+							if (!res.ok) throw new Error(String(res.status));
+							css = await res.text();
+							if (!css.trim()) throw new Error("empty");
+						} catch (error) {
+							if ((error as Error)?.name !== "TypeError") throw error;
+							css = `@import url(${JSON.stringify(url)});`;
+						}
 						const filename = decodeURIComponent(url.split("/").pop() || "").replace(/\.css$/i, "");
 						await saveTheme({
 							...parseThemeMeta(css, {name: filename || undefined}),
@@ -4588,7 +4692,7 @@ class Localuser {
 						});
 						await renderThemeList();
 					} catch {
-						alert(I18n.localuser.themeImportFailed());
+						new PopUp(I18n.localuser.themeImportFailed()).show();
 					}
 				};
 				importRow.append(urlInput, importBtn);
@@ -4864,7 +4968,7 @@ class Localuser {
 			});
 		}
 
-		if (isOpenpanelConfigured()) {
+		if (!__RM_SOVRAHI__ && isOpenpanelConfigured()) {
 			const openpanelOpts = settings.addButton(I18n.localuser.openpanelTitle());
 			openpanelOpts.addMDText(new MarkDown(I18n.localuser.openpanelDesc()));
 			const analyticsWidget = makeOpenpanelAnalyticsWidget(
@@ -5162,7 +5266,8 @@ class Localuser {
 		});
 		const json = await res.json();
 		if (!json.bot) {
-			return alert(I18n.localuser.confuseNoBot());
+			new PopUp(I18n.localuser.confuseNoBot()).show();
+			return;
 		}
 		const bot: User = new User(json.bot, this);
 		const form = container.addSubForm(
@@ -5216,7 +5321,7 @@ class Localuser {
 				if (this.botTokens.has(appId)) {
 					this.perminfo.applications[appId] = this.botTokens.get(appId);
 				} else {
-					alert(I18n.localuser.noToken());
+					new PopUp(I18n.localuser.noToken()).show();
 					checkbox.setState(false);
 				}
 			} else {

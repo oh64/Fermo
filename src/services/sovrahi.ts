@@ -1,5 +1,5 @@
 import {I18n} from "../i18n.js";
-import {Dialog} from "../app/settings.js";
+import {Dialog, PopUp} from "../app/settings.js";
 import {getLocalSettings} from "../utils/storage/localSettings.js";
 import {
 	readTranslationCache,
@@ -580,7 +580,7 @@ export class SovrahiService {
 				await this.exchangeCodeForToken(code, getRedirectUri());
 			} catch (error) {
 				console.error("Sovrahi auth callback failed", error);
-				alert(I18n.translation.errorAuth());
+				new PopUp(I18n.translation.errorAuth()).show();
 				sessionStorage.removeItem(PENDING_TRANSLATE_KEY);
 			}
 			sessionStorage.removeItem(AUTH_REDIRECT_URI_KEY);

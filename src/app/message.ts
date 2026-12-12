@@ -23,7 +23,7 @@ import {isMobileLayout, mobile} from "../utils/utils.js";
 import {readStorageJson} from "../utils/storage/json.js";
 import {I18n} from "../i18n.js";
 import {Hover} from "../components/hover.js";
-import {Dialog} from "./settings.js";
+import {Dialog, PopUp} from "./settings.js";
 import {Sticker} from "./sticker.js";
 import {Components} from "../interactions/compontents.js";
 import {ImagesDisplay} from "../components/disimg";
@@ -322,7 +322,7 @@ class Message extends SnowFlake {
 					method: "PUT",
 					headers: this.headers,
 				});
-				if (!f.ok) alert(I18n.unableToPin());
+				if (!f.ok) new PopUp(I18n.unableToPin()).show();
 			},
 			{
 				icon: {
@@ -343,7 +343,7 @@ class Message extends SnowFlake {
 					method: "DELETE",
 					headers: this.headers,
 				});
-				if (!f.ok) alert(I18n.unableToPin());
+				if (!f.ok) new PopUp(I18n.unableToPin()).show();
 			},
 			{
 				icon: {
@@ -772,17 +772,19 @@ class Message extends SnowFlake {
 			label.textContent = I18n.translation.translated();
 			header.append(label);
 
-			const attribution = document.createElement("span");
-			attribution.classList.add("messageTranslationAttribution");
-			attribution.append(document.createTextNode(I18n.translation.translatedByPrefix()));
-			const sovrahiLink = document.createElement("a");
-			sovrahiLink.href = "https://sovrahi.com";
-			sovrahiLink.target = "_blank";
-			sovrahiLink.rel = "noopener noreferrer";
-			sovrahiLink.classList.add("messageTranslationAttributionLink");
-			sovrahiLink.textContent = "sovrahi.com";
-			attribution.append(sovrahiLink);
-			header.append(attribution);
+			if (!__RM_SOVRAHI__) {
+				const attribution = document.createElement("span");
+				attribution.classList.add("messageTranslationAttribution");
+				attribution.append(document.createTextNode(I18n.translation.translatedByPrefix()));
+				const sovrahiLink = document.createElement("a");
+				sovrahiLink.href = "https://sovrahi.com";
+				sovrahiLink.target = "_blank";
+				sovrahiLink.rel = "noopener noreferrer";
+				sovrahiLink.classList.add("messageTranslationAttributionLink");
+				sovrahiLink.textContent = "sovrahi.com";
+				attribution.append(sovrahiLink);
+				header.append(attribution);
+			}
 
 			const hide = document.createElement("button");
 			hide.classList.add("messageTranslationToggle");

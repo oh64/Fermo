@@ -1384,7 +1384,7 @@ class MarkDown {
 	static getTrusted() {
 		const defaults = [
 			location.host,
-			"*.sovrahi.com", // Git domain
+			...(__RM_SOVRAHI__ ? [] : ["*.sovrahi.com"]), // Git domain
 			"*.sbar.fyi", // invite
 		];
 		const domains = localStorage.getItem("trustedDomains");

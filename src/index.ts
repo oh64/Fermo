@@ -149,20 +149,22 @@ if (window.location.pathname.startsWith("/channels")) {
 				loaddesc.textContent = I18n.loaded();
 				loading.classList.add("doneloading");
 				loading.classList.remove("loading");
-				await Localuser.showOpenpanelAnalyticsPrompt();
-				const settings = getLocalSettings();
-				if (
-					settings.openpanelEnabled !== false &&
-					settings.openpanelAnalyticsMode !== OpenPanelAnalyticsMode.Disabled &&
-					settings.openpanelAnalyticsMode !== OpenPanelAnalyticsMode.JustPing
-				) {
-					await initSentry();
+				if (!__RM_SOVRAHI__) {
+					await Localuser.showOpenpanelAnalyticsPrompt();
+					const settings = getLocalSettings();
+					if (
+						settings.openpanelEnabled !== false &&
+						settings.openpanelAnalyticsMode !== OpenPanelAnalyticsMode.Disabled &&
+						settings.openpanelAnalyticsMode !== OpenPanelAnalyticsMode.JustPing
+					) {
+						await initSentry();
+					}
+					initOpenpanel();
+					thisUser.identifyOpenpanelUser();
+					sendOpenpanelAnalytics("app_loaded", {
+						startup_ms: Math.round(performance.now() - startupStarted),
+					});
 				}
-				initOpenpanel();
-				thisUser.identifyOpenpanelUser();
-				sendOpenpanelAnalytics("app_loaded", {
-					startup_ms: Math.round(performance.now() - startupStarted),
-				});
 				recordStartup("gateway", performance.now() - startupStarted);
 				showChangelogPopup();
 				if (templateID) {
@@ -555,11 +557,9 @@ if (window.location.pathname.startsWith("/channels")) {
 	applySidebarSides(prefs);
 	await refreshQuickCSS();
 	await refreshThemes();
-	if (prefs.autoThemeUpdates) {
-		void checkThemeUpdates().then((res) => {
-			if (res.updated.length) void refreshThemes();
-		});
-	}
+	void checkThemeUpdates({includeAll: prefs.autoThemeUpdates}).then((res) => {
+		if (res.updated.length) void refreshThemes();
+	});
 
 	function userSettings(): void {
 		thisUser.showusersettings();
@@ -947,44 +947,46 @@ if (window.location.pathname.startsWith("/channels")) {
 		thisUser.makeGifBox(gifTB.getBoundingClientRect());
 	};
 
-	const translateTB = document.getElementById("translateTB") as HTMLElement;
-	translateTB.onmousedown = (e) => e.stopImmediatePropagation();
-	translateTB.onclick = (e) => {
-		e.preventDefault();
-		e.stopImmediatePropagation();
-		void TranslationService.translateTypingBox(thisUser.focusChannel);
-	};
+	if (!__RM_SOVRAHI__) {
+		const translateTB = document.getElementById("translateTB") as HTMLElement;
+		translateTB.onmousedown = (e) => e.stopImmediatePropagation();
+		translateTB.onclick = (e) => {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			void TranslationService.translateTypingBox(thisUser.focusChannel);
+		};
 
-	const autoTranslateBtn = document.getElementById("autoTranslateBtn") as HTMLElement;
-	autoTranslateBtn.onmousedown = (e) => e.stopImmediatePropagation();
-	AutoTranslationService.bindButton(autoTranslateBtn, () => thisUser.focusChannel);
-	autoTranslateBtn.onclick = (e) => {
-		e.preventDefault();
-		e.stopImmediatePropagation();
-		if (AutoTranslationService.isBlocked()) {
-			AutoTranslationService.promptReconnect();
-			return;
-		}
-		void AutoTranslationService.toggle();
-	};
-	autoTranslateBtn.oncontextmenu = (e) => {
-		e.preventDefault();
-		e.stopImmediatePropagation();
-		void showLanguagePickerDialog(I18n.translation.chooseLanguageTitle(), {
-			defaultCode: AutoTranslationService.getTargetLang(),
-		}).then(async (lang) => {
-			if (lang) {
-				await setTranslationLang(lang);
-				await AutoTranslationService.refreshTargetLang();
+		const autoTranslateBtn = document.getElementById("autoTranslateBtn") as HTMLElement;
+		autoTranslateBtn.onmousedown = (e) => e.stopImmediatePropagation();
+		AutoTranslationService.bindButton(autoTranslateBtn, () => thisUser.focusChannel);
+		autoTranslateBtn.onclick = (e) => {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			if (AutoTranslationService.isBlocked()) {
+				AutoTranslationService.promptReconnect();
+				return;
 			}
-		});
-	};
-	const autoTranslateDiv = document.getElementById("autoTranslateDiv") || autoTranslateBtn;
-	new Hover(() =>
-		AutoTranslationService.isBlocked()
-			? I18n.translation.autoTranslateBlocked()
-			: I18n.translation.autoTranslate(),
-	).addEvent(autoTranslateDiv);
+			void AutoTranslationService.toggle();
+		};
+		autoTranslateBtn.oncontextmenu = (e) => {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			void showLanguagePickerDialog(I18n.translation.chooseLanguageTitle(), {
+				defaultCode: AutoTranslationService.getTargetLang(),
+			}).then(async (lang) => {
+				if (lang) {
+					await setTranslationLang(lang);
+					await AutoTranslationService.refreshTargetLang();
+				}
+			});
+		};
+		const autoTranslateDiv = document.getElementById("autoTranslateDiv") || autoTranslateBtn;
+		new Hover(() =>
+			AutoTranslationService.isBlocked()
+				? I18n.translation.autoTranslateBlocked()
+				: I18n.translation.autoTranslate(),
+		).addEvent(autoTranslateDiv);
+	}
 
 	const stickerTB = document.getElementById("stickerTB") as HTMLElement;
 	stickerTB.onmousedown = (e) => e.stopImmediatePropagation();

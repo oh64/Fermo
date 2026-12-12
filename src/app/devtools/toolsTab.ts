@@ -2,9 +2,10 @@ import {I18n} from "../../i18n.js";
 import type {TabView} from "../devTools.js";
 
 const OUTLINES_STYLE_ID = "fermoDebugOutlines";
+const OUTLINE_COLOR = `color-mix(in srgb, var(--primary-text, #ffffff) 55%, #ff00ff)`;
 const OUTLINES_CSS =
-	`*, *::before, *::after {` +
-	`outline: 1px solid color-mix(in srgb, var(--accent-color, #ff00ff) 55%, magenta) !important;` +
+	`body, body *, body::before, body::after, body *::before, body *::after {` +
+	`outline: 1.5px solid ${OUTLINE_COLOR} !important;` +
 	`}`;
 
 const NEAR_GAP = 2;
@@ -12,33 +13,36 @@ const FAR_GAP = 250;
 
 let styleEl: HTMLStyleElement | undefined;
 let overlay: HTMLDivElement | undefined;
+let paintDoc: Document | undefined;
 let frame = 0;
 let lastEvent: MouseEvent | undefined;
 
-function outlinesOn(): boolean {
-	return !!styleEl?.isConnected;
+export type DebugPaint = {set: (on: boolean) => void; on: () => boolean};
+
+function outlinesOn(doc: Document = document): boolean {
+	return !!doc.getElementById(OUTLINES_STYLE_ID);
 }
 
-function getStyleEl(): HTMLStyleElement {
-	styleEl ??= document.createElement("style");
+function getStyleEl(doc: Document): HTMLStyleElement {
+	if (!styleEl || styleEl.ownerDocument !== doc) styleEl = doc.createElement("style");
 	styleEl.id = OUTLINES_STYLE_ID;
 	styleEl.textContent = OUTLINES_CSS;
 	return styleEl;
 }
 
-function setOutlines(on: boolean): void {
+function setOutlines(on: boolean, doc: Document = document): void {
 	if (on) {
-		if (!styleEl?.isConnected) document.head.append(getStyleEl());
-		startHover();
+		if (!outlinesOn(doc)) doc.head.append(getStyleEl(doc));
+		startHover(doc);
 	} else {
-		styleEl?.remove();
-		stopHover();
+		doc.getElementById(OUTLINES_STYLE_ID)?.remove();
+		if (paintDoc === doc) stopHover();
 	}
 }
 
-function getOverlay(): HTMLDivElement {
-	overlay ??= Object.assign(document.createElement("div"), {className: "debugPaintOverlay"});
-	if (!overlay.isConnected) document.body.append(overlay);
+function getOverlay(doc: Document): HTMLDivElement {
+	overlay ??= Object.assign(doc.createElement("div"), {className: "debugPaintOverlay"});
+	if (!overlay.isConnected) doc.body.append(overlay);
 	return overlay;
 }
 
@@ -51,17 +55,21 @@ function onScroll(): void {
 	if (!frame) frame = requestAnimationFrame(draw);
 }
 
-function startHover(): void {
-	getOverlay();
-	document.addEventListener("mousemove", onMove, true);
-	document.addEventListener("scroll", onScroll, true);
-	document.addEventListener("mouseout", onMouseOut, true);
+function startHover(doc: Document): void {
+	if (paintDoc !== doc) stopHover();
+	paintDoc = doc;
+	getOverlay(doc);
+	doc.addEventListener("mousemove", onMove, true);
+	doc.addEventListener("scroll", onScroll, true);
+	doc.addEventListener("mouseout", onMouseOut, true);
 }
 
 function stopHover(): void {
-	document.removeEventListener("mousemove", onMove, true);
-	document.removeEventListener("scroll", onScroll, true);
-	document.removeEventListener("mouseout", onMouseOut, true);
+	const doc = paintDoc;
+	paintDoc = undefined;
+	doc?.removeEventListener("mousemove", onMove, true);
+	doc?.removeEventListener("scroll", onScroll, true);
+	doc?.removeEventListener("mouseout", onMouseOut, true);
 	if (frame) cancelAnimationFrame(frame);
 	frame = 0;
 	lastEvent = undefined;
@@ -129,21 +137,23 @@ function isSuspicious(el: Element): boolean {
 function draw(): void {
 	frame = 0;
 	const event = lastEvent;
-	if (!event || !overlay) return;
+	const doc = paintDoc;
+	if (!event || !overlay || !doc) return;
+	const view = doc.defaultView ?? window;
 	overlay.textContent = "";
-	const devToolsBackdrop = document.getElementById("devToolsBg");
-	const stack = document.elementsFromPoint(event.clientX, event.clientY);
+	const devToolsBackdrop = doc.getElementById("devToolsBg");
+	const stack = doc.elementsFromPoint(event.clientX, event.clientY);
 	const target = stack.find(
 		(el) =>
-			el !== document.documentElement &&
-			el !== document.body &&
+			el !== doc.documentElement &&
+			el !== doc.body &&
 			el !== devToolsBackdrop &&
 			!el.closest(".debugPaintOverlay"),
 	);
 	if (!target) return;
 	const r = target.getBoundingClientRect();
 
-	const box = document.createElement("div");
+	const box = doc.createElement("div");
 	box.classList.add("debugPaintBox");
 	if (isSuspicious(target)) box.classList.add("tooClose");
 	Object.assign(box.style, {
@@ -155,24 +165,24 @@ function draw(): void {
 	overlay.append(box);
 
 	for (const gap of collectGaps(target)) {
-		const label = document.createElement("div");
+		const label = doc.createElement("div");
 		label.classList.add("gapLabel");
 		if (gap.value > 0 && gap.value < NEAR_GAP) label.classList.add("gapNear");
 		else if (gap.value > FAR_GAP) label.classList.add("gapFar");
 		label.textContent = Math.round(gap.value) + "px";
-		label.style.left = Math.min(Math.max(gap.x, 24), window.innerWidth - 24) + "px";
-		label.style.top = Math.min(Math.max(gap.y, 14), window.innerHeight - 14) + "px";
+		label.style.left = Math.min(Math.max(gap.x, 24), view.innerWidth - 24) + "px";
+		label.style.top = Math.min(Math.max(gap.y, 14), view.innerHeight - 14) + "px";
 		overlay.append(label);
 	}
 
-	const tip = document.createElement("div");
+	const tip = doc.createElement("div");
 	tip.classList.add("debugTip");
 	const name =
 		target.tagName.toLowerCase() +
 		(target.classList.length ? "." + [...target.classList].slice(0, 2).join(".") : "");
 	tip.textContent = `${name} — ${Math.round(r.width)}×${Math.round(r.height)}`;
 	const tipY = r.top > 24 ? r.top - 22 : r.bottom + 4;
-	tip.style.left = Math.min(r.left, window.innerWidth - 220) + "px";
+	tip.style.left = Math.min(r.left, view.innerWidth - 220) + "px";
 	tip.style.top = tipY + "px";
 	overlay.append(tip);
 }
@@ -195,7 +205,7 @@ export function renderToolsTab(): TabView {
 	label.append(toggle, toggleText);
 
 	toggle.onchange = () => setOutlines(toggle.checked);
-	if (toggle.checked) startHover();
+	if (toggle.checked) startHover(document);
 
 	container.append(hint, label);
 	return {
@@ -206,10 +216,21 @@ export function renderToolsTab(): TabView {
 	};
 }
 
-export function setDebugPaint(on: boolean): void {
-	setOutlines(on);
+export function setDebugPaint(on: boolean, doc: Document = document): void {
+	setOutlines(on, doc);
 }
 
-export function debugPaintOn(): boolean {
-	return outlinesOn();
+export function debugPaintOn(doc: Document = document): boolean {
+	return outlinesOn(doc);
 }
+
+declare global {
+	interface Window {
+		fermoDebugPaint?: DebugPaint;
+	}
+}
+
+window.fermoDebugPaint = {
+	set: (on) => setOutlines(on),
+	on: () => outlinesOn(),
+};

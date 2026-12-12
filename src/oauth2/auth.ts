@@ -1,5 +1,6 @@
 import {I18n} from "../i18n.js";
 import {findJoinableAccounts} from "../utils/instanceJoin.js";
+import {PopUp} from "../app/settings.js";
 import type {Specialuser} from "../utils/utils.js";
 import {Permissions} from "../ui/permissions.js";
 type botjsonfetch = {
@@ -109,7 +110,7 @@ if (window.location.pathname.startsWith("/oauth2")) {
 						},
 					}).then((req) => {
 						if (req.ok) {
-							alert("Bot added successfully");
+							new PopUp(I18n.htmlPages.botAdded()).show();
 						}
 					});
 				};

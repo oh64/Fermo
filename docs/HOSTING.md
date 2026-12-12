@@ -54,7 +54,7 @@ npm run build
 pm2 start server.js --name fermo
 ```
 
-Build-time environment variables (`VER`, `FORCELOCALINSTANCE`, `VITE_*`) must be set when running `npm run build` — see [Build variables](#build-variables). Runtime variables (`PORT`, `HOST`) are read by `server.js` when it starts.
+Build-time environment variables (`VER`, `FORCELOCALINSTANCE`, `RM_SOVRAHI`, `VITE_*`) must be set when running `npm run build` — see [Build variables](#build-variables). Runtime variables (`PORT`, `HOST`) are read by `server.js` when it starts.
 
 > Using Docker? This is essentially what the image does! see [Docker](#docker).
 
@@ -189,6 +189,8 @@ These are read at **build time** (`npm run build` or the Docker build), wherever
 | -------------------------------- | ----------------------------------------------------------------------------- |
 | `VER`                            | Build version written to `getupdates` (defaults to the git commit)            |
 | `FORCELOCALINSTANCE=1`           | Use the local `instances.json` instead of the Spacebar Explorer instance list |
+| `RM_SOVRAHI=1`                   | Strip every Sovrahi integration from the build (see below)                    |
+| `THEME_STORE_URL`                | Theme store address, empty string disables the store (see [THEME-STORE.md])   |
 | `VITE_SENTRY_DSN`                | Enable Sentry error reporting                                                 |
 | `VITE_SENTRY_TUNNEL`             | Sentry tunnel URL                                                             |
 | `VITE_SENTRY_ENVIRONMENT`        | Sentry environment name                                                       |
@@ -198,6 +200,20 @@ These are read at **build time** (`npm run build` or the Docker build), wherever
 | `VITE_OP_REPLAY_SAMPLE_RATE`     | OpenPanel replay sample rate                                                  |
 
 Runtime variables (`PORT`, `HOST`) are only used by the [Node server](#hosting-with-node) and the [Docker image](#docker).
+
+### `RM_SOVRAHI=1`
+
+Removes everything that depends on Sovrahi services from the bundle: message auto-translation and its buttons, the Cap widget, OpenPanel analytics, Sentry reporting (source maps are disabled too). It only takes effect at build time.
+
+```sh
+RM_SOVRAHI=1 npm run build
+# or
+docker build --build-arg RM_SOVRAHI=1 -t fermo .
+```
+
+On Forgejo CI, set the `RM_SOVRAHI` repository variable to `1` (the GlitchTip source-map steps are skipped automatically).
+
+The theme store is **not** a Sovrahi integration: `RM_SOVRAHI=1` leaves it. Disable it with `THEME_STORE_URL=""` instead, see [THEME-STORE.md](THEME-STORE.md).
 
 ---
 

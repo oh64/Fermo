@@ -1,5 +1,7 @@
 declare const __FERMO_VERSION__: string;
 declare const __FERMO_RELEASE__: string;
+declare const __RM_SOVRAHI__: boolean;
+declare const __THEME_STORE_URL__: string;
 
 interface ImportMetaEnv {
 	readonly DEV: boolean;

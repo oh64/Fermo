@@ -264,29 +264,25 @@ let fails = 0;
 async function getfile(req: Request): Promise<Response> {
 	checkCache();
 	const offlineNow = isOffline();
-	if (!samedomain(req.url) || serveFromNetwork(enabled, offlineNow)) {
+	if (serveFromNetwork(enabled, offlineNow)) {
 		let response: Response;
 		try {
 			response = await fetch(req.clone());
 		} catch (error) {
-			if (samedomain(req.url)) {
-				registerFailure();
-				if (usesCache(enabled)) {
-					const cached = await caches.match(cacheLookupKey(req));
-					if (cached) return cached;
-				}
+			registerFailure();
+			if (usesCache(enabled)) {
+				const cached = await caches.match(cacheLookupKey(req));
+				if (cached) return cached;
 			}
 			throw error;
 		}
-		if (samedomain(req.url)) {
-			if (shouldStoreResponse(enabled) && response.ok) {
-				putInCache(toPath(req.url), response.clone());
-			}
-			if (response.ok) {
-				registerSuccess();
-			} else {
-				registerFailure();
-			}
+		if (shouldStoreResponse(enabled) && response.ok) {
+			putInCache(toPath(req.url), response.clone());
+		}
+		if (response.ok) {
+			registerSuccess();
+		} else {
+			registerFailure();
 		}
 		return response;
 	}
@@ -380,6 +376,8 @@ self.addEventListener("fetch", async (e) => {
 		}
 		return;
 	}
+
+	if (!samedomain(req.url)) return;
 
 	if (req.method === "POST") {
 		return;

@@ -1,11 +1,210 @@
 import {defineConfig} from "vite";
-import {resolve} from "path";
+import {resolve, dirname, isAbsolute} from "path";
 import {readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, statSync} from "fs";
 import {getVersionInfo} from "./scripts/release-version.mjs";
 
 const {version: FERMO_VERSION, release: FERMO_RELEASE} = getVersionInfo();
 
 const ROOT = import.meta.dirname;
+
+const RM_SOVRAHI = process.env.RM_SOVRAHI === "1";
+
+// Theme store base address, set THEME_STORE_URL="" to disable the store.
+const THEME_STORE_URL = process.env.THEME_STORE_URL ?? "https://fermo-theme.sbar.fyi";
+
+const RM_SOVRAHI_STUBS = new Map([
+	[resolve(ROOT, "src/utils/sentry.ts"), resolve(ROOT, "src/stubs/rmSovrahi/sentry.ts")],
+	[resolve(ROOT, "src/utils/openpanel.ts"), resolve(ROOT, "src/stubs/rmSovrahi/openpanel.ts")],
+	[resolve(ROOT, "src/services/sovrahi.ts"), resolve(ROOT, "src/stubs/rmSovrahi/sovrahi.ts")],
+	[
+		resolve(ROOT, "src/services/translation.ts"),
+		resolve(ROOT, "src/stubs/rmSovrahi/translation.ts"),
+	],
+	[
+		resolve(ROOT, "src/services/autoTranslation.ts"),
+		resolve(ROOT, "src/stubs/rmSovrahi/autoTranslation.ts"),
+	],
+]);
+
+function findElementEnd(html, tagStart, tagName) {
+	const pattern = new RegExp(`<\\/?${tagName}(?=[\\s>/])`, "g");
+	pattern.lastIndex = tagStart;
+	let depth = 0;
+	let match;
+	while ((match = pattern.exec(html))) {
+		if (html[match.index + 1] === "/") {
+			depth--;
+			if (depth === 0) return match.index + match[0].length + 1;
+		} else {
+			depth++;
+		}
+	}
+	return -1;
+}
+
+function stripRmSovrahiElements(html) {
+	let result = html;
+	let searchFrom = 0;
+	for (;;) {
+		const marker = result.indexOf("data-rm-sovrahi", searchFrom);
+		if (marker === -1) break;
+		const tagStart = result.lastIndexOf("<", marker);
+		const tagEnd = result.indexOf(">", marker);
+		if (tagStart === -1 || tagEnd === -1) break;
+		const nameMatch = /^<([a-zA-Z][\w-]*)/.exec(result.slice(tagStart, tagEnd + 1));
+		if (!nameMatch) {
+			searchFrom = tagEnd + 1;
+			continue;
+		}
+		const end = findElementEnd(result, tagStart, nameMatch[1]);
+		if (end === -1) {
+			searchFrom = tagEnd + 1;
+			continue;
+		}
+		result = result.slice(0, tagStart) + result.slice(end);
+		searchFrom = tagStart;
+	}
+	return result;
+}
+
+const RM_SOVRAHI_REMOVE = Symbol("rmSovrahiRemove");
+
+function sanitizeSovrahiJson(value, key) {
+	if (typeof value === "string") {
+		if (key === "clientDesc" || key === "wantToHelpTranslate") return value;
+		return /sovrahi/i.test(value) ? RM_SOVRAHI_REMOVE : value;
+	}
+	if (Array.isArray(value)) {
+		const out = [];
+		for (const item of value) {
+			const next = sanitizeSovrahiJson(item, key);
+			if (next !== RM_SOVRAHI_REMOVE) out.push(next);
+		}
+		return out;
+	}
+	if (value && typeof value === "object") {
+		let changed = false;
+		const out = {};
+		for (const [childKey, childValue] of Object.entries(value)) {
+			if (/^openpanel/i.test(childKey)) {
+				changed = true;
+				continue;
+			}
+			const next = sanitizeSovrahiJson(childValue, childKey);
+			if (next === RM_SOVRAHI_REMOVE) {
+				changed = true;
+				continue;
+			}
+			if (next !== childValue) changed = true;
+			out[childKey] = next;
+		}
+		return changed ? out : value;
+	}
+	return value;
+}
+
+const RM_SOVRAHI_CSS_SELECTORS = [
+	"#translateTB",
+	"#translationStatusDiv",
+	"#translationStatusLabel",
+	"#autoTranslateDiv",
+	"#autoTranslateBtn",
+	"@keyframes cap-pulse",
+	".messageTranslation",
+	".sovrahiAuthDialog",
+	".openpanelPromptDialog",
+	".openpanelPromptBody",
+	".openpanelTrackingWidget",
+	".openpanelAnalyticsWidget",
+];
+
+function stripCssBlocks(css, selectors) {
+	let result = css;
+	for (const selector of selectors) {
+		let index;
+		while ((index = result.indexOf(selector)) !== -1) {
+			const open = result.indexOf("{", index);
+			if (open === -1) break;
+			if (/}/.test(result.slice(index + selector.length, open))) break;
+			let depth = 0;
+			let end = -1;
+			for (let i = open; i < result.length; i++) {
+				const char = result[i];
+				if (char === "{") depth++;
+				else if (char === "}") {
+					depth--;
+					if (depth === 0) {
+						end = i;
+						break;
+					}
+				}
+			}
+			if (end === -1) break;
+			let start = Math.max(result.lastIndexOf("}", index), result.lastIndexOf("{", index)) + 1;
+			while (start > 0 && (result[start - 1] === " " || result[start - 1] === "\t")) start--;
+			if (start > 0 && result[start - 1] === "\n") start--;
+			result = result.slice(0, start) + result.slice(end + 1);
+		}
+	}
+	return result;
+}
+
+const rmSovrahiPlugin = () => ({
+	name: "rm-sovrahi",
+	enforce: "pre",
+	buildStart() {
+		if (RM_SOVRAHI) {
+			console.log("[RM_SOVRAHI] Sovrahi integrations stripped from this build");
+		}
+	},
+	resolveId(source, importer) {
+		if (!RM_SOVRAHI || !importer) return null;
+		if (!source.startsWith(".") && !isAbsolute(source)) return null;
+		const cleanImporter = importer.split("?")[0];
+		const absolute = source.startsWith(".") ? resolve(dirname(cleanImporter), source) : source;
+		const candidates = [
+			absolute,
+			absolute.replace(/\.js$/, ".ts"),
+			absolute.endsWith(".ts") ? absolute : `${absolute}.ts`,
+		];
+		for (const candidate of candidates) {
+			const stub = RM_SOVRAHI_STUBS.get(candidate);
+			if (stub) return stub;
+		}
+		return null;
+	},
+	transformIndexHtml(html) {
+		return RM_SOVRAHI ? stripRmSovrahiElements(html) : html;
+	},
+	generateBundle(_options, bundle) {
+		if (!RM_SOVRAHI) return;
+		for (const output of Object.values(bundle)) {
+			if (output.type !== "asset" || !output.fileName.endsWith(".json")) continue;
+			const source =
+				typeof output.source === "string"
+					? output.source
+					: Buffer.from(output.source).toString("utf-8");
+			let data;
+			try {
+				data = JSON.parse(source);
+			} catch {
+				continue;
+			}
+			const sanitized = sanitizeSovrahiJson(data, "");
+			if (sanitized !== data) {
+				output.source = JSON.stringify(sanitized, null, "\t");
+			}
+		}
+	},
+	closeBundle() {
+		if (!RM_SOVRAHI) return;
+		const stylesheet = resolve(ROOT, "dist/webpage/style.css");
+		if (!existsSync(stylesheet)) return;
+		const css = readFileSync(stylesheet, "utf-8");
+		const stripped = stripCssBlocks(css, RM_SOVRAHI_CSS_SELECTORS);
+		if (stripped !== css) writeFileSync(stylesheet, stripped);
+	},
+});
 
 const LOCAL = "http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*";
 const SECURITY_HEADERS = `/*
@@ -160,7 +359,7 @@ export default defineConfig({
 	envPrefix: ["VITE_", "FORCELOCALINSTANCE"],
 
 	build: {
-		sourcemap: "hidden",
+		sourcemap: RM_SOVRAHI ? false : "hidden",
 		outDir: resolve(ROOT, "dist/webpage"),
 		emptyOutDir: true,
 		rollupOptions: {
@@ -204,6 +403,8 @@ export default defineConfig({
 	define: {
 		__FERMO_VERSION__: JSON.stringify(FERMO_VERSION),
 		__FERMO_RELEASE__: JSON.stringify(FERMO_RELEASE),
+		__RM_SOVRAHI__: JSON.stringify(RM_SOVRAHI),
+		__THEME_STORE_URL__: JSON.stringify(THEME_STORE_URL),
 	},
 
 	preview: {
@@ -224,5 +425,5 @@ export default defineConfig({
 
 	appType: "spa",
 
-	plugins: [buildPlugin()],
+	plugins: [buildPlugin(), rmSovrahiPlugin()],
 });

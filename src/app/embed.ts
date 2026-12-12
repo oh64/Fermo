@@ -1,5 +1,6 @@
 import {Message} from "./message.js";
 import {MarkDown} from "./markdown.js";
+import {PopUp} from "./settings.js";
 import {embedjson, invitejson} from "../ui/jsontypes.js";
 import {createImg, getapiurls, getBulkUsers, getInstances, Specialuser} from "../utils/utils.js";
 import {Guild} from "./guild.js";
@@ -418,7 +419,7 @@ class Embed {
 						.then((r) => r.json())
 						.then((_) => {
 							if (_.message) {
-								alert(_.message);
+								new PopUp(_.message).show();
 							}
 						});
 				} else {

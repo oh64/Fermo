@@ -2627,6 +2627,12 @@ export class PopUp extends Dialog {
 				break;
 		}
 	}
+	show(hideOnClick = true) {
+		const center = super.show(hideOnClick);
+		const bg = this.background.deref();
+		if (bg) bg.style.zIndex = "10000";
+		return center;
+	}
 }
 class HorizontalRule implements OptionsElement<unknown> {
 	constructor() {}

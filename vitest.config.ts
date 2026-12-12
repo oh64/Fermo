@@ -13,6 +13,10 @@ export default defineConfig({
 	define: {
 		__FERMO_VERSION__: JSON.stringify(version),
 		__FERMO_RELEASE__: JSON.stringify(release),
+		__RM_SOVRAHI__: JSON.stringify(process.env.RM_SOVRAHI === "1"),
+		__THEME_STORE_URL__: JSON.stringify(
+			process.env.THEME_STORE_URL ?? "https://fermo-theme.sbar.fyi",
+		),
 	},
 	test: {
 		environment: "jsdom",

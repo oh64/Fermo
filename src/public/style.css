@@ -4999,6 +4999,38 @@ img.bigembedimg {
 	color: var(--yellow);
 }
 
+.themeDesc {
+	font-size: 0.8rem;
+	color: var(--primary-text-soft);
+}
+
+.themeStoreList {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-height: min(50dvh, calc(var(--app-height) - 200px));
+	overflow-y: auto;
+}
+
+.themeStoreStatus {
+	color: var(--primary-text-soft);
+	text-align: center;
+	padding: 8px 0;
+}
+
+.themeStoreRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.themeStoreInfo {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	flex-direction: column;
+}
+
 .themeUpdateRow {
 	align-items: center;
 	gap: 12px;
@@ -8706,7 +8738,7 @@ img.error::after {
 
 .debugPaintBox {
 	position: fixed;
-	border: 2px solid var(--accent-color, #ff00ff);
+	border: 2px solid color-mix(in srgb, var(--primary-text, #ffffff) 55%, #ff00ff);
 	pointer-events: none;
 }
 

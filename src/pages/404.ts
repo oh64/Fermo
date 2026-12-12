@@ -1,5 +1,6 @@
 import {I18n} from "../i18n";
 import {setTheme, SW} from "../utils/utils";
+import {PopUp} from "../app/settings";
 if (document.getElementById("404-page")) {
 	await setTheme();
 	await I18n.done;
@@ -13,7 +14,7 @@ if (document.getElementById("404-page")) {
 			window.open("https://youtube.com/watch?v=fC7oUOUEEi4");
 		},
 		() => {
-			alert(I18n[404].whatelse());
+			new PopUp(I18n[404].whatelse()).show();
 		},
 	];
 

@@ -6,6 +6,7 @@ import {idbDelete, idbGet, idbGetAllKeys, idbSet, openIdb} from "../utils/storag
  * /*!
  *  * Name: My theme
  *  * Author: Someone
+ *  * Description: What it looks like
  *  * Fermo: 1.0.8
  *  * Update: https://example.com/my-theme.css
  *  *\/
@@ -14,12 +15,21 @@ import {idbDelete, idbGet, idbGetAllKeys, idbSet, openIdb} from "../utils/storag
 export type ThemeRecord = {
 	name: string;
 	author: string;
+	description?: string;
 	fermoVersion: string;
 	updateURL: string;
 	css: string;
 	enabled: boolean;
 	dateAdded: number;
 };
+
+/** Base address of the theme store */
+export const THEME_STORE_URL = __THEME_STORE_URL__.replace(/\/+$/, "");
+
+/** Whether an update URL lives under the store */
+export function isStoreURL(url: string, base: string = THEME_STORE_URL): boolean {
+	return !!base && url.startsWith(base + "/");
+}
 
 export type ThemeListEntry = {
 	id: string;
@@ -69,11 +79,12 @@ function newThemeId(): string {
 
 export function parseThemeMeta(
 	css: string,
-	fallbacks: {name?: string; author?: string} = {},
-): {name: string; author: string; fermoVersion: string; updateURL: string} {
+	fallbacks: {name?: string; author?: string; description?: string} = {},
+): {name: string; author: string; description: string; fermoVersion: string; updateURL: string} {
 	const meta = {
 		name: fallbacks.name || "Untitled theme",
 		author: fallbacks.author || "",
+		description: fallbacks.description || "",
 		fermoVersion: "",
 		updateURL: "",
 	};
@@ -87,6 +98,7 @@ export function parseThemeMeta(
 		};
 		meta.name = grab("Name") || meta.name;
 		meta.author = grab("Author") || meta.author;
+		meta.description = grab("Description") || meta.description;
 		meta.fermoVersion = grab("Fermo(?: version)?") || meta.fermoVersion;
 		meta.updateURL = grab("Update(?:-?URL)?") || meta.updateURL;
 	}
@@ -146,10 +158,16 @@ export async function setThemeEnabled(id: string, enabled: boolean): Promise<voi
 	broadcastChange();
 }
 
-export async function checkThemeUpdates(): Promise<{updated: string[]}> {
+/**
+ * Fetches update URLs of installed themes.
+ */
+export async function checkThemeUpdates(
+	{includeAll = false}: {includeAll?: boolean} = {},
+): Promise<{updated: string[]}> {
 	const updated: string[] = [];
 	for (const {id, theme} of await listThemes()) {
 		if (!theme.updateURL) continue;
+		if (!includeAll && !isStoreURL(theme.updateURL)) continue;
 		try {
 			const res = await fetch(theme.updateURL);
 			if (!res.ok) continue;
@@ -160,6 +178,7 @@ export async function checkThemeUpdates(): Promise<{updated: string[]}> {
 				{
 					name: meta.name || theme.name,
 					author: meta.author || theme.author,
+					description: meta.description || theme.description || "",
 					fermoVersion: meta.fermoVersion,
 					updateURL: meta.updateURL || theme.updateURL,
 					css,
@@ -204,8 +223,8 @@ export async function refreshQuickCSS(doc: Document = document): Promise<void> {
 /** Reinjects every enabled theme */
 export async function refreshThemes(doc: Document = document): Promise<void> {
 	const entries = await listThemes();
-	getStyleEl(doc, THEMES_STYLE_ID).textContent = entries
-		.filter((_) => _.theme.enabled)
-		.map((_) => _.theme.css)
-		.join("\n\n");
+	const enabled = entries.filter((_) => _.theme.enabled).map((_) => _.theme.css);
+	const isImport = (css: string) => css.trimStart().startsWith("@import");
+	enabled.sort((a, b) => Number(isImport(b)) - Number(isImport(a)));
+	getStyleEl(doc, THEMES_STYLE_ID).textContent = enabled.join("\n\n");
 }

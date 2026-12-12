@@ -10,6 +10,8 @@ COPY . .
 
 ARG FORCELOCALINSTANCE
 ARG SHA
+ARG RM_SOVRAHI
+ARG THEME_STORE_URL=https://fermo-theme.sbar.fyi
 
 RUN npm run build && npm prune --omit=dev
 

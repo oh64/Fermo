@@ -8,6 +8,29 @@ import {
 	setQuickCSS,
 } from "../services/themes.js";
 import {debugPaintOn, setDebugPaint} from "../app/devtools/toolsTab.js";
+import type {DebugPaint} from "../app/devtools/toolsTab.js";
+
+function getDebugPaint(): DebugPaint {
+	const resolve = (): DebugPaint => {
+		try {
+			const opener = window.opener;
+			if (opener?.document) {
+				const api = opener.fermoDebugPaint;
+				if (api) return api;
+				const openerDoc = opener.document;
+				return {
+					set: (on) => setDebugPaint(on, openerDoc),
+					on: () => debugPaintOn(openerDoc),
+				};
+			}
+		} catch {}
+		return {set: (on) => setDebugPaint(on), on: () => debugPaintOn()};
+	};
+	return {
+		set: (on) => resolve().set(on),
+		on: () => resolve().on(),
+	};
+}
 
 if (window.location.pathname.startsWith("/quickcss"))
 	(async () => {
@@ -25,19 +48,16 @@ if (window.location.pathname.startsWith("/quickcss"))
 		editor.value = await getQuickCSS();
 		await refreshQuickCSS(openerDoc);
 
+		const paint = getDebugPaint();
+
 		const paintToggle = document.createElement("label");
 		paintToggle.classList.add("flexltr", "devToolsToggleRow");
 		const paintCheck = document.createElement("input");
 		paintCheck.type = "checkbox";
-		let openerPaints = false;
-		try {
-			openerPaints = !!window.opener?.document.getElementById("fermoDebugOutlines");
-		} catch {}
-		if (openerPaints && !debugPaintOn()) setDebugPaint(true);
-		paintCheck.checked = debugPaintOn();
+		paintCheck.checked = paint.on();
 		const paintText = document.createElement("span");
 		paintText.textContent = I18n.devTools.elementOutlines();
-		paintCheck.onchange = () => setDebugPaint(paintCheck.checked);
+		paintCheck.onchange = () => paint.set(paintCheck.checked);
 		paintToggle.append(paintCheck, paintText);
 		editor.before(paintToggle);
 
