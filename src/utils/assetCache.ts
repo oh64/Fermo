@@ -25,7 +25,12 @@ export function applyStylesheetCacheBust(version: string): void {
 		if (!VERSIONED_STYLESHEETS.includes(url.pathname)) continue;
 		if (url.searchParams.get("v") === shortVersion) continue;
 		url.searchParams.set("v", shortVersion);
-		link.href = url.pathname + url.search;
+		const fresh = document.createElement("link");
+		fresh.rel = "stylesheet";
+		fresh.href = url.pathname + url.search;
+		fresh.addEventListener("load", () => link.remove(), {once: true});
+		fresh.addEventListener("error", () => fresh.remove(), {once: true});
+		link.after(fresh);
 	}
 }
 
