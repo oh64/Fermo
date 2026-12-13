@@ -34,7 +34,7 @@ An empty `themes` array is valid ("no themes")
 
 ## The theme CSS files
 
-Each `url` need to points at a plain CSS file. 
+Each `url` need to points at a plain CSS file.
 Give it a header comment so Fermo can show its metadata (same format as manual imports)!
 
 ```css

@@ -35,7 +35,9 @@ describe("parseStoreManifest", () => {
 				"not an object",
 			],
 		});
-		expect(entries).toEqual([{name: "Good", author: "", description: "", url: "https://x.test/good.css"}]);
+		expect(entries).toEqual([
+			{name: "Good", author: "", description: "", url: "https://x.test/good.css"},
+		]);
 	});
 
 	it("tolerates missing optional fields", () => {
@@ -59,9 +61,9 @@ describe("parseStoreManifest", () => {
 describe("isStoreURL", () => {
 	it("matches URLs under the store base", () => {
 		expect(isStoreURL("https://fermo-theme.sbar.fyi/theme.css")).toBe(true);
-		expect(isStoreURL("https://fermo-theme.sbar.fyi/nested/theme.css", "https://fermo-theme.sbar.fyi")).toBe(
-			true,
-		);
+		expect(
+			isStoreURL("https://fermo-theme.sbar.fyi/nested/theme.css", "https://fermo-theme.sbar.fyi"),
+		).toBe(true);
 	});
 
 	it("rejects other origins and the bare base", () => {

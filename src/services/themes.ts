@@ -161,9 +161,9 @@ export async function setThemeEnabled(id: string, enabled: boolean): Promise<voi
 /**
  * Fetches update URLs of installed themes.
  */
-export async function checkThemeUpdates(
-	{includeAll = false}: {includeAll?: boolean} = {},
-): Promise<{updated: string[]}> {
+export async function checkThemeUpdates({
+	includeAll = false,
+}: {includeAll?: boolean} = {}): Promise<{updated: string[]}> {
 	const updated: string[] = [];
 	for (const {id, theme} of await listThemes()) {
 		if (!theme.updateURL) continue;

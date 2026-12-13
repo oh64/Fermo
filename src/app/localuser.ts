@@ -4618,9 +4618,7 @@ class Localuser {
 							nameEl.textContent = entry.name;
 							const metaEl = document.createElement("span");
 							metaEl.classList.add("themeMeta");
-							metaEl.textContent = entry.author
-								? I18n.localuser.byAuthor(entry.author)
-								: "";
+							metaEl.textContent = entry.author ? I18n.localuser.byAuthor(entry.author) : "";
 							info.append(nameEl, metaEl);
 							if (entry.description) {
 								const descEl = document.createElement("span");
@@ -4628,9 +4626,7 @@ class Localuser {
 								descEl.textContent = entry.description;
 								info.append(descEl);
 							}
-							const isInstalled = installed.some(
-								(_) => _.theme.updateURL === entry.url,
-							);
+							const isInstalled = installed.some((_) => _.theme.updateURL === entry.url);
 							const btn = document.createElement("button");
 							btn.textContent = isInstalled
 								? I18n.localuser.installedTheme()
