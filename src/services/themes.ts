@@ -1,4 +1,5 @@
 import {idbDelete, idbGet, idbGetAllKeys, idbSet, openIdb} from "../utils/storage/idb.js";
+import {setFocusColor} from "../utils/focusColor.js";
 
 /**
  * Every theme
@@ -227,4 +228,5 @@ export async function refreshThemes(doc: Document = document): Promise<void> {
 	const isImport = (css: string) => css.trimStart().startsWith("@import");
 	enabled.sort((a, b) => Number(isImport(b)) - Number(isImport(a)));
 	getStyleEl(doc, THEMES_STYLE_ID).textContent = enabled.join("\n\n");
+	setFocusColor();
 }

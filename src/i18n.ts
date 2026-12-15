@@ -42,6 +42,7 @@ class I18n {
 		const weirdObj = transForm(en);
 		Object.assign(this, weirdObj);
 		this.lang = lang;
+		if (typeof document !== "undefined") document.documentElement.lang = lang;
 		this.translations = translations;
 
 		res();

@@ -104,6 +104,7 @@ class Embed {
 			if (this.json.author.icon_url) {
 				const img = document.createElement("img");
 				img.classList.add("authorEmbedImg");
+				img.alt = "";
 				const iconsrc = this.json.author.proxy_icon_url || this.json.author.icon_url;
 				authorline.append(
 					gateOrLoad(img, iconsrc, this.localuser.info, () => {
@@ -159,6 +160,7 @@ class Embed {
 		if (this.json.image) {
 			const img = document.createElement("img");
 			img.classList.add("embedImg");
+			img.alt = "";
 			if (this.json.image.width) {
 				img.width = this.json.image.width;
 			}
@@ -180,6 +182,7 @@ class Embed {
 				const img = document.createElement("img");
 				const iconsrc = this.json.footer.proxy_icon_url || this.json.footer.icon_url;
 				img.classList.add("embedicon");
+				img.alt = "";
 				footer.append(
 					gateOrLoad(img, iconsrc, this.localuser.info, () => {
 						this.localuser.refreshIfNeeded(iconsrc).then((url) => {
@@ -231,6 +234,7 @@ class Embed {
 				full.show();
 			};
 			let thumbW = this.json.thumbnail.width;
+			img.alt = "";
 			let thumbH = this.json.thumbnail.height;
 			if (thumbW) {
 				let scale = 1;
@@ -302,6 +306,7 @@ class Embed {
 			const img = document.createElement("img");
 			if (this.json.thumbnail) {
 				img.classList.add("embedimg");
+				img.alt = "";
 				img.onclick = function () {
 					const full = new ImagesDisplay([
 						new File({id: "", filename: "", url: img.src, size: -1, content_type: "image/"}, null),
@@ -367,6 +372,7 @@ class Embed {
 			}
 			if (json.guild.banner) {
 				const banner = document.createElement("img");
+				banner.alt = "";
 				banner.src =
 					info.cdn +
 					"/banners/" +
@@ -483,6 +489,7 @@ class Embed {
 		if (this.json.thumbnail) {
 			const img = document.createElement("img");
 			let thumbW = this.json.thumbnail.width;
+			img.alt = "";
 			let thumbH = this.json.thumbnail.height;
 			if (thumbW) {
 				let scale = 1;

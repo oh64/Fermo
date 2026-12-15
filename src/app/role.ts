@@ -649,6 +649,7 @@ class RoleList extends Buttons {
 				const bar = document.createElement("input");
 				div.classList.add("fixedsearch", "OptionList");
 				bar.type = "text";
+				bar.setAttribute("aria-label", I18n.a11y.name());
 				div.style.left = (box.left ^ 0) + "px";
 				div.style.top = (box.top ^ 0) + "px";
 				div.append(bar);

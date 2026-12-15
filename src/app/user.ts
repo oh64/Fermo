@@ -157,6 +157,7 @@ class User extends SnowFlake {
 							const check = document.createElement("input");
 							check.type = "checkbox";
 							check.checked = invited.has(user);
+							check.setAttribute("aria-label", String(user.name));
 							check.onchange = () => {
 								if (check.checked) {
 									invited.add(user);
@@ -1331,6 +1332,7 @@ class User extends SnowFlake {
 			};
 			const img = document.createElement("img");
 			img.src = user.getpfpsrc();
+			img.alt = "";
 			img.style.width = "24px";
 			img.style.height = "24px";
 			img.style.borderRadius = "50%";
@@ -2162,6 +2164,7 @@ class User extends SnowFlake {
 		const send = document.createElement("input");
 		if (!this.id.includes("#clone")) div.append(send);
 		send.placeholder = I18n.user.sendMessage(this.name);
+		send.setAttribute("aria-label", I18n.user.sendMessage(this.name));
 		send.onkeyup = (e) => {
 			if (e.key === "Enter") {
 				this.opendm(send.value);

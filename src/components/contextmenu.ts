@@ -67,6 +67,7 @@ class ContextButton<x, y> implements menuPart<x, y> {
 
 		const intext = document.createElement("button");
 		intext.classList.add("contextbutton");
+		intext.setAttribute("role", "menuitem");
 		intext.append(this.textContent(obj1, obj2));
 
 		intext.disabled = !!this.enabled && !this.enabled.call(obj1, obj2);
@@ -77,6 +78,7 @@ class ContextButton<x, y> implements menuPart<x, y> {
 				const icon = document.createElement("img");
 				icon.classList.add("svgicon");
 				icon.src = resolvedIcon.src;
+				icon.alt = "";
 				intext.append(icon);
 			} else if ("css" in resolvedIcon) {
 				const icon = document.createElement("span");
@@ -225,6 +227,7 @@ class ContextMenuSlider<x, y> implements menuPart<x, y> {
 			const slider = document.createElement("input");
 			slider.type = "range";
 			sliderDiv.append(slider);
+			slider.setAttribute("aria-label", span.textContent || "");
 			slider.value = this.startVal?.(obj1, obj2) + "" || "100";
 			slider.oninput = () => {
 				this.slider(obj1, obj2, +slider.value);
@@ -312,6 +315,33 @@ class Contextmenu<x, y> {
 		document.addEventListener("wheel", closeIfOutside, {passive: true});
 		document.addEventListener("touchmove", closeIfOutside, {passive: true});
 		window.addEventListener("scroll", closeIfOutside, {passive: true});
+		document.addEventListener("keydown", (event) => {
+			if (event.key === "Escape" && Contextmenu.currentmenu) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				[Contextmenu.currentmenu, ...Contextmenu.prevmenus].forEach((m) => removeAni(m));
+				Contextmenu.prevmenus = [];
+				Contextmenu.currentmenu = "";
+				return;
+			}
+			if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+			const menu =
+				[Contextmenu.currentmenu, ...Contextmenu.prevmenus].find(
+					(m) => m && m.contains(document.activeElement),
+				) || Contextmenu.currentmenu;
+			if (!menu) return;
+			const items = Array.from(
+				menu.querySelectorAll<HTMLButtonElement>(".contextbutton:not([disabled])"),
+			);
+			if (!items.length) return;
+			const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+			event.preventDefault();
+			const next =
+				event.key === "ArrowDown"
+					? items[idx + 1] ?? items[0]
+					: items[idx - 1] ?? items[items.length - 1];
+			next.focus();
+		});
 	}
 	private layered = false;
 	constructor(name: string, layered = false) {
@@ -409,6 +439,7 @@ class Contextmenu<x, y> {
 		}
 
 		document.body.appendChild(div);
+		div.setAttribute("role", "menu");
 		if (align === "center" && x > 0) {
 			const menuRect = div.getBoundingClientRect();
 			const centerLeft = Math.round(x - menuRect.width / 2);
@@ -416,6 +447,7 @@ class Contextmenu<x, y> {
 			div.style.removeProperty("right");
 		}
 		Contextmenu.keepOnScreen(div);
+		div.querySelector<HTMLButtonElement>(".contextbutton:not([disabled])")?.focus();
 
 		return this.div;
 	}

@@ -86,6 +86,15 @@ function makePlayBox(
 
 	const button = document.createElement("img");
 	button.classList.add("svg-mediaButton", "svg-play");
+	button.alt = "";
+	button.setAttribute("role", "button");
+	button.tabIndex = 0;
+	button.onkeydown = (e) => {
+		if (e.key === "Enter" || e.key === " ") {
+			e.preventDefault();
+			button.click();
+		}
+	};
 
 	const vDiv = document.createElement("div");
 	vDiv.classList.add("flexttb");
@@ -101,6 +110,7 @@ function makePlayBox(
 	bar.disabled = true;
 	bar.value = "" + ctime;
 	bar.min = "0";
+	bar.setAttribute("aria-label", I18n.media.loading());
 
 	const time = document.createElement("span");
 	time.textContent = "0:00/..:..";
@@ -238,6 +248,7 @@ function makePlayBox(
 			}
 			regenTime();
 			title.textContent = thing.title;
+			bar.setAttribute("aria-label", thing.title);
 		});
 	})();
 	return div;

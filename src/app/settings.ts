@@ -14,6 +14,15 @@ import {ImageCropper} from "../components/cropper.js";
 import {Localuser} from "./localuser.js";
 import {MarkDown} from "./markdown.js";
 
+let optionId = 0;
+function labeledControl(input: HTMLElement, text: string): HTMLLabelElement {
+	const label = document.createElement("label");
+	label.textContent = text;
+	if (!input.id) input.id = "optionInput" + ++optionId;
+	label.htmlFor = input.id;
+	return label;
+}
+
 interface OptionsElement<x> {
 	generateHTML(): HTMLElement;
 	submit: () => void;
@@ -62,7 +71,7 @@ export class Buttons implements OptionsElement<unknown> {
 		}
 	}
 	htmlarea = new WeakRef(document.createElement("div"));
-	buttonTable = new WeakRef(document.createElement("div"));
+	buttonTable = new WeakRef<HTMLElement>(document.createElement("div"));
 	generateHTML(hideButtons = false) {
 		const buttonList = document.createElement("div");
 		buttonList.classList.add("Buttons");
@@ -70,6 +79,7 @@ export class Buttons implements OptionsElement<unknown> {
 		this.buttonList = buttonList;
 		const htmlarea = document.createElement("div");
 		htmlarea.classList.add("flexgrow", "settingsHTMLArea");
+		htmlarea.setAttribute("role", "region");
 		if (isCompactLayout() && !hideButtons) htmlarea.classList.add("mobileHidden");
 		const buttonTable = this.generateButtons(htmlarea);
 		this.htmlarea = new WeakRef(htmlarea);
@@ -164,8 +174,12 @@ export class Buttons implements OptionsElement<unknown> {
 					if (this._activeSection !== sectionName) {
 						sidebar
 							.querySelectorAll(".sectionHeader")
-							.forEach((el) => el.classList.remove("activeSetting"));
+							.forEach((el) => {
+								el.classList.remove("activeSetting");
+								el.removeAttribute("aria-current");
+							});
 						header.classList.add("activeSetting");
+						header.setAttribute("aria-current", "true");
 						if (this.warndiv) this.warndiv.remove();
 						this._renderSection(sectionName, optionsArea);
 					}
@@ -195,6 +209,7 @@ export class Buttons implements OptionsElement<unknown> {
 
 		this._activeSection = sectionName;
 		htmlarea.innerHTML = "";
+		htmlarea.setAttribute("aria-label", sectionName);
 
 		const titlediv = document.createElement("div");
 		titlediv.classList.add("titlediv", "flexttb");
@@ -220,8 +235,9 @@ export class Buttons implements OptionsElement<unknown> {
 		htmlarea.append(titlediv);
 	}
 	generateButtons(optionsArea: HTMLElement) {
-		const buttonTable = document.createElement("div");
+		const buttonTable = document.createElement("nav");
 		buttonTable.classList.add("settingbuttons");
+		if (this.name) buttonTable.setAttribute("aria-label", this.name);
 		if (this.sectionHeaders.size) {
 			buttonTable.classList.add("groupedSettings");
 		}
@@ -236,8 +252,12 @@ export class Buttons implements OptionsElement<unknown> {
 					if (this.warndiv) this.warndiv.remove();
 					buttonTable
 						.querySelectorAll(".sectionHeader")
-						.forEach((el) => el.classList.remove("activeSetting"));
+						.forEach((el) => {
+							el.classList.remove("activeSetting");
+							el.removeAttribute("aria-current");
+						});
 					header.classList.add("activeSetting");
+					header.setAttribute("aria-current", "true");
 					this._renderSection(name, optionsArea);
 					if (isCompactLayout()) {
 						buttonTable.classList.add("mobileHidden");
@@ -248,7 +268,11 @@ export class Buttons implements OptionsElement<unknown> {
 				buttonTable.append(header);
 			}
 			if (sections[0]) {
-				buttonTable.querySelector(".sectionHeader")?.classList.add("activeSetting");
+				const firstHeader = buttonTable.querySelector(".sectionHeader");
+				if (firstHeader) {
+					firstHeader.classList.add("activeSetting");
+					firstHeader.setAttribute("aria-current", "true");
+				}
 			}
 			this._addAllCardLinks(buttonTable, optionsArea);
 		} else {
@@ -303,12 +327,14 @@ export class Buttons implements OptionsElement<unknown> {
 			const elm = this.buttonMap.get(this.last);
 			if (elm) {
 				elm.classList.remove("activeSetting");
+				elm.removeAttribute("aria-current");
 			}
 		}
 		this.last = buttonInfo;
 		const elm = this.buttonMap.get(buttonInfo);
 		if (elm) {
 			elm.classList.add("activeSetting");
+			elm.setAttribute("aria-current", "true");
 		}
 		let html: HTMLElement;
 		if (buttonInfo instanceof Options) {
@@ -317,6 +343,8 @@ export class Buttons implements OptionsElement<unknown> {
 		} else {
 			html = this.handleString(buttonInfo);
 		}
+		const panelName = buttonInfo instanceof Options ? buttonInfo.name : buttonInfo;
+		if (panelName) htmlarea.setAttribute("aria-label", panelName);
 
 		htmlarea.innerHTML = "";
 		htmlarea.append(html);
@@ -355,9 +383,6 @@ class TextInput implements OptionsElement<string> {
 	}
 	generateHTML(): HTMLDivElement {
 		const div = document.createElement("div");
-		const span = document.createElement("span");
-		span.textContent = this.label;
-		div.append(span);
 		const input = document.createElement("input");
 		input.value = this.value;
 		input.type = this.password ? "password" : "text";
@@ -368,7 +393,7 @@ class TextInput implements OptionsElement<string> {
 			input.value = textValue;
 		};
 		this.input = new WeakRef(input);
-		div.append(input);
+		div.append(labeledControl(input, this.label), input);
 		return div;
 	}
 	onChange() {
@@ -406,16 +431,13 @@ class DateInput extends TextInput {
 	}
 	generateHTML(): HTMLDivElement {
 		const div = document.createElement("div");
-		const span = document.createElement("span");
-		span.textContent = this.label;
-		div.append(span);
 		const input = document.createElement("input");
 		input.value = this.value;
 		input.type = "date";
 		if (this.dateValue) input.valueAsDate = this.dateValue;
 		input.oninput = this.onChange.bind(this);
 		this.input = new WeakRef(input);
-		div.append(input);
+		div.append(labeledControl(input, this.label), input);
 		return div;
 	}
 	onChange() {
@@ -515,15 +537,12 @@ class CheckboxInput implements OptionsElement<boolean> {
 	}
 	generateHTML(): HTMLDivElement {
 		const div = document.createElement("div");
-		const span = document.createElement("span");
-		span.textContent = this.label;
-		div.append(span);
 		const input = document.createElement("input");
 		input.type = "checkbox";
 		input.checked = this.value;
 		input.oninput = this.onChange.bind(this);
 		this.input = new WeakRef(input);
-		div.append(input);
+		div.append(labeledControl(input, this.label), input);
 		return div;
 	}
 	private onChange() {
@@ -618,15 +637,12 @@ export class ColorInput implements OptionsElement<string> {
 	}
 	generateHTML(): HTMLDivElement {
 		const div = document.createElement("div");
-		const span = document.createElement("span");
-		span.textContent = this.label;
-		div.append(span);
 		const input = document.createElement("input");
 		input.value = this.colorContent;
 		input.type = "color";
 		input.oninput = this.onChange.bind(this);
 		this.input = new WeakRef(input);
-		div.append(input);
+		div.append(labeledControl(input, this.label), input);
 		return div;
 	}
 	private onChange() {
@@ -688,8 +704,10 @@ class AsyncMultiSelect implements OptionsElement<string[]> {
 				const elm = document.createElement("div");
 				elm.classList.add("amsElm", "flexltr");
 
-				const x = document.createElement("span");
+				const x = document.createElement("button");
+				x.type = "button";
 				x.classList.add("svgicon", "svg-plainx");
+				x.setAttribute("aria-label", `${I18n.remove()} ${name}`);
 				x.onclick = () => {
 					this.value.splice(si, 1);
 					this.nmap.splice(si, 1);
@@ -703,13 +721,15 @@ class AsyncMultiSelect implements OptionsElement<string[]> {
 
 				s.append(elm);
 			}
-			const addbg = document.createElement("div");
+			const addbg = document.createElement("button");
+			addbg.type = "button";
 			addbg.classList.add("addbg");
+			addbg.setAttribute("aria-label", I18n.add());
 			const add = document.createElement("span");
 			add.classList.add("svgicon", "svg-plus");
 			addbg.append(add);
 			s.append(addbg);
-			add.onclick = (e) => {
+			addbg.onclick = (e) => {
 				this.popUpSearchBox(e.x, e.y, () => {
 					genArea();
 					this.onchange(this.value);
@@ -727,27 +747,33 @@ class AsyncMultiSelect implements OptionsElement<string[]> {
 		searchBox.classList.add("amsBox");
 		const input = document.createElement("input");
 		input.type = "text";
+		input.setAttribute("aria-label", I18n.search.search());
 
 		const reses = document.createElement("div");
 		reses.classList.add("flexttb", "reses");
 		searchBox.append(input, reses);
 		let opts = [] as searchRes[];
+		const selectRes = (opt: searchRes) => {
+			removeAni(searchBox);
+			this.value.push(opt.value);
+			this.nmap.push(opt.name);
+			done();
+		};
 		const search = async () => {
 			const res = await this.searchFunc(input.value || "", this.value);
 			reses.textContent = "";
 			opts = res;
 			for (const opt of opts) {
-				const span = document.createElement("span");
-				span.textContent = opt.name;
-				span.onmousedown = () => {
-					removeAni(searchBox);
-					this.value.push(opt.value);
-					this.nmap.push(opt.name);
-					done();
+				const button = document.createElement("button");
+				button.type = "button";
+				button.textContent = opt.name;
+				button.onclick = () => {
+					selectRes(opt);
 				};
-				reses.append(span);
+				reses.append(button);
 			}
-			input.onblur = async () => {
+			input.onblur = (e) => {
+				if (searchBox.contains(e.relatedTarget as Node)) return;
 				removeAni(searchBox);
 			};
 		};
@@ -827,7 +853,7 @@ class SelectInput implements OptionsElement<number> {
 				const input = document.createElement("input");
 				input.classList.add("radio");
 				input.type = "radio";
-				input.name = this.label;
+				input.name = "radioGroup" + ++optionId;
 				input.value = thing;
 				map.set(input, i);
 				if (i === this.index) {
@@ -847,9 +873,6 @@ class SelectInput implements OptionsElement<number> {
 			return div;
 		}
 		const div = document.createElement("div");
-		const span = document.createElement("span");
-		span.textContent = this.label;
-		div.append(span);
 		const selectSpan = document.createElement("span");
 		selectSpan.classList.add("selectspan");
 		const select = document.createElement("select");
@@ -866,7 +889,7 @@ class SelectInput implements OptionsElement<number> {
 		const selectArrow = document.createElement("span");
 		selectArrow.classList.add("svgicon", "svg-category", "selectarrow");
 		selectSpan.append(selectArrow);
-		div.append(selectSpan);
+		div.append(labeledControl(select, this.label), selectSpan);
 		return div;
 	}
 	private onChange(index = -1) {
@@ -910,15 +933,11 @@ class MDInput implements OptionsElement<string> {
 	}
 	generateHTML(): HTMLDivElement {
 		const div = document.createElement("div");
-		const span = document.createElement("span");
-		span.textContent = this.label;
-		div.append(span);
-		div.append(document.createElement("br"));
 		const input = document.createElement("textarea");
 		input.value = this.value;
 		input.oninput = this.onChange.bind(this);
 		this.input = new WeakRef(input);
-		div.append(input);
+		div.append(labeledControl(input, this.label), document.createElement("br"), input);
 		return div;
 	}
 	onChange() {
@@ -981,11 +1000,9 @@ class EmojiInput implements OptionsElement<Emoji | undefined | null> {
 			emoji = document.createElement("span");
 			emoji.classList.add("emptyEmoji");
 		}
-		div.onclick = (e) => {
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const pick = (x: number, y: number) => {
 			(async () => {
-				const emj = await this.localuser.emojiPicker(e.x, e.y, this.guild);
+				const emj = await this.localuser.emojiPicker(x, y, this.guild);
 				if (emj) {
 					this.value = emj;
 					emoji.remove();
@@ -995,6 +1012,21 @@ class EmojiInput implements OptionsElement<Emoji | undefined | null> {
 					this.owner.changed();
 				}
 			})();
+		};
+		div.setAttribute("role", "button");
+		div.tabIndex = 0;
+		div.setAttribute("aria-label", this.label);
+		div.onclick = (e) => {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			pick(e.x, e.y);
+		};
+		div.onkeydown = (e) => {
+			if (e.key === "Enter" || e.key === " ") {
+				e.preventDefault();
+				const rect = div.getBoundingClientRect();
+				pick(rect.x + rect.width / 2, rect.y + rect.height / 2);
+			}
 		};
 		div.append(label, emoji);
 		outDiv.append(div);
@@ -1044,15 +1076,13 @@ class FileInput implements OptionsElement<FileList | null | undefined> {
 	}
 	generateHTML(): HTMLDivElement {
 		const div = document.createElement("div");
-		const span = document.createElement("span");
-		span.textContent = this.label;
-		div.append(span);
 		const innerDiv = document.createElement("div");
 		innerDiv.classList.add("flexltr", "fileinputdiv");
 		const input = document.createElement("input");
 		input.type = "file";
 		input.oninput = this.onChange.bind(this);
 		this.input = new WeakRef(input);
+		div.append(labeledControl(input, this.label));
 		innerDiv.append(input);
 		if (this.clear) {
 			const button = document.createElement("button");
@@ -1181,8 +1211,18 @@ class ImageInput extends FileInput {
 		this.img = div;
 		this.imgTag = img;
 		this.genImgFn = genImg;
+		div.setAttribute("role", "button");
+		div.tabIndex = 0;
+		div.setAttribute("aria-label", this.label);
+		img.alt = this.label;
 		div.onclick = () => {
 			input.click();
+		};
+		div.onkeydown = (e) => {
+			if (e.key === "Enter" || e.key === " ") {
+				e.preventDefault();
+				input.click();
+			}
 		};
 		genImg();
 	}
@@ -1259,6 +1299,10 @@ class Dialog {
 	show(hideOnClick = true) {
 		const background = document.createElement("div");
 		background.classList.add("background");
+		if (this.float.options.name) {
+			background.setAttribute("role", "dialog");
+			background.setAttribute("aria-label", this.float.options.name);
+		}
 		if (this.above) background.style.zIndex = "200";
 		if (!hideOnClick) background.classList.add("solidBackground");
 		const center = this.float.generateHTML();
@@ -1314,15 +1358,13 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 	}
 	generateHTML(): HTMLElement {
 		const div = document.createElement("div");
-		const span = document.createElement("span");
-		span.textContent = I18n.htmlPages.instanceField();
-		div.append(span);
+		const input = this.input;
+		div.append(labeledControl(input, I18n.htmlPages.instanceField()));
 
 		const verify = this.verify;
 		verify.classList.add("verify");
 		div.append(verify);
 
-		const input = this.input;
 		const queryInstance = new URLSearchParams(window.location.search).get("instance");
 		input.value = this.instance || queryInstance || "spacebar.chat";
 		input.type = "search";
@@ -1885,6 +1927,7 @@ class Options implements OptionsElement<void> {
 		if (!this.haschanged) {
 			const div = document.createElement("div");
 			div.classList.add("flexltr", "savediv");
+			div.setAttribute("role", "status");
 			const span = document.createElement("span");
 			div.append(span);
 			span.textContent = I18n.settings.unsaved();
@@ -2676,8 +2719,13 @@ class Settings extends Buttons {
 		return options;
 	}
 	show() {
+		const previouslyFocused =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		const background = document.createElement("div");
 		background.classList.add("flexttb", "menu", "background");
+		background.setAttribute("role", "dialog");
+		background.setAttribute("aria-modal", "true");
+		background.setAttribute("aria-label", this.name);
 
 		const title = document.createElement("h2");
 		title.textContent = this.name;
@@ -2686,8 +2734,10 @@ class Settings extends Buttons {
 
 		background.append(this.generateHTML(this.hideButtons));
 
-		const back = document.createElement("span");
+		const back = document.createElement("button");
+		back.type = "button";
 		back.classList.add("exitsettings", "svgicon", "svg-backReturn", "settingsback");
+		back.setAttribute("aria-label", I18n.report.back());
 		back.style.display = "none";
 		this._backButton = back;
 		back.onclick = () => {
@@ -2715,8 +2765,10 @@ class Settings extends Buttons {
 		};
 		background.append(back);
 
-		const exit = document.createElement("span");
+		const exit = document.createElement("button");
+		exit.type = "button";
 		exit.classList.add("exitsettings", "svgicon", "svg-x");
+		exit.setAttribute("aria-label", I18n.settings.close());
 		background.append(exit);
 		exit.onclick = (_) => {
 			this.hide();
@@ -2729,12 +2781,33 @@ class Settings extends Buttons {
 				this.hide();
 			}
 		});
+		background.addEventListener("keydown", (event) => {
+			//keep Tab cycling inside the dialog
+			if (event.key !== "Tab") return;
+			const focusables = Array.from(
+				background.querySelectorAll<HTMLElement>(
+					'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+				),
+			).filter((el) => el.offsetParent !== null);
+			if (!focusables.length) return;
+			const first = focusables[0];
+			const last = focusables[focusables.length - 1];
+			if (event.shiftKey && document.activeElement === first) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && document.activeElement === last) {
+				event.preventDefault();
+				first.focus();
+			}
+		});
 		document.body.append(background);
 		background.setAttribute("tabindex", "0");
 		background.focus();
 
 		this.html = background;
+		this.previouslyFocused = previouslyFocused;
 	}
+	previouslyFocused: HTMLElement | null = null;
 	hide() {
 		if (this.warndiv) {
 			this.warndiv.remove();
@@ -2747,6 +2820,8 @@ class Settings extends Buttons {
 			});
 			this.html = null;
 		}
+		this.previouslyFocused?.focus();
+		this.previouslyFocused = null;
 	}
 }
 

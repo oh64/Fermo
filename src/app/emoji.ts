@@ -332,6 +332,7 @@ class Emoji {
 
 		const search = document.createElement("input");
 		search.type = "text";
+		search.setAttribute("aria-label", I18n.search.search());
 		topBar.append(search);
 
 		let html: HTMLElement | undefined = undefined;

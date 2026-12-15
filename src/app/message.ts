@@ -1108,6 +1108,7 @@ class Message extends SnowFlake {
 
 			const minipfp = document.createElement("img");
 			minipfp.classList.add("replypfp");
+			minipfp.alt = "";
 			replyline.appendChild(minipfp);
 
 			const username = document.createElement("span");
@@ -1218,6 +1219,7 @@ class Message extends SnowFlake {
 
 			const minipfp = document.createElement("img");
 			minipfp.classList.add("replypfp");
+			minipfp.alt = "";
 			replyline.appendChild(minipfp);
 
 			const username = document.createElement("span");
@@ -1493,6 +1495,7 @@ class Message extends SnowFlake {
 			if (false) {
 				const img = document.createElement("img");
 				img.classList.add("avatar");
+				img.alt = "";
 				img.style.height = "1em";
 				img.style.width = "1em";
 				img.style.objectFit = "cover";
@@ -1723,6 +1726,7 @@ class Message extends SnowFlake {
 					check.type = "checkbox";
 					check.disabled = expired;
 					check.checked = !!r.get(a.answer_id ?? -1)?.me_voted;
+					check.setAttribute("aria-label", a.poll_media.text);
 
 					aarea.append(span, check);
 					if (!expired)

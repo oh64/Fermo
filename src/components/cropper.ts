@@ -121,6 +121,7 @@ export class ImageCropper {
 		area.classList.add("cropArea");
 		const shown = document.createElement("img");
 		shown.classList.add("cropImg");
+		shown.alt = "";
 		shown.src = url;
 		shown.draggable = false;
 		const selection = document.createElement("div");

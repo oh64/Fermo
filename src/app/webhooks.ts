@@ -116,6 +116,7 @@ async function webhookMenu(
 		const div = document.createElement("div");
 		div.classList.add("flexltr", "webhookArea");
 		const pfp = document.createElement("img");
+		pfp.alt = "";
 		if (hook.avatar) {
 			pfp.src =
 				`${guild.info.cdn}/avatars/${hook.id}/${hook.avatar}` + new CDNParams({expectedSize: 96});

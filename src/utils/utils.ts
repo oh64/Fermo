@@ -75,6 +75,8 @@ export function getBulkUsers() {
 	}
 	return json;
 }
+import {setFocusColor} from "./focusColor.js";
+
 export function setDefaults() {
 	const userinfos = getUserInfos();
 	if (userinfos.accent_color === undefined) {
@@ -84,6 +86,7 @@ export function setDefaults() {
 	getPreferences().then((perfs) =>
 		document.documentElement.style.setProperty("--accent-color", perfs.accentColor),
 	);
+	setFocusColor();
 	if (userinfos.preferences === undefined) {
 		userinfos.preferences = {
 			theme: "Dark",
@@ -884,6 +887,7 @@ export function createImg(
 	});
 	const img = document.createElement("img");
 	img.loading = "lazy";
+	img.alt = "";
 	img.decoding = "async";
 	img.addEventListener("error", () => {
 		img.classList.add("error");

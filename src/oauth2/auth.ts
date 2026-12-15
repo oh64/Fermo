@@ -125,6 +125,7 @@ if (window.location.pathname.startsWith("/oauth2")) {
 
 			const pfp = document.createElement("img");
 			pfp.src = user.pfpsrc;
+			pfp.alt = "";
 			pfp.classList.add("pfp");
 			userinfo.append(pfp);
 

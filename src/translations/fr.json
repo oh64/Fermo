@@ -424,6 +424,7 @@
         "warnOffiline": "L'instance est hors ligne, impossible de se connecter"
     },
     "htmlPages": {
+        "skipToChat": "Aller à la zone de message",
         "addBot": "Ajouter à la guilde",
         "botAdded": "Bot ajouté avec succès !",
         "alreadyHave": "Vous avez déjà un compte ?",
@@ -1007,6 +1008,7 @@
         "img": "Importer une image",
         "save": "Enregistrer les modifications",
         "unsaved": "Attention, vous avez des modifications non enregistrées",
+        "close": "Fermer les paramètres",
         "updates": {
             "serviceWorkerMode": {
                 "disabled": "Désactivé",
@@ -1164,5 +1166,23 @@
     "widget": "Widget de la guilde",
     "widgetEnabled": "Widget activé",
     "yes": "Oui",
-    "yesterdayAt": "Hier à $1"
+    "yesterdayAt": "Hier à $1",
+    "a11y": {
+        "mic": "Microphone",
+        "settings": "Paramètres",
+        "name": "Nom",
+        "answerN": "Réponse $1",
+        "pin": "Messages épinglés",
+        "inbox": "Boîte de réception",
+        "upload": "Envoyer un fichier",
+        "gif": "GIF",
+        "sticker": "Stickers",
+        "emoji": "Émoji",
+        "translate": "Traduire",
+        "clearSearch": "Effacer la recherche",
+        "autoTranslate": "Traduction automatique",
+        "sendMessage": "Envoyer le message",
+        "serversNav": "Serveurs",
+        "channelsNav": "Salons"
+    }
 }

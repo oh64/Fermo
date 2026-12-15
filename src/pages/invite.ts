@@ -51,6 +51,7 @@ if (window.location.pathname.startsWith("/invite"))
 					const img = document.createElement("img");
 					img.src = `${urls!.cdn}/icons/${guildjson.id}/${guildjson.icon}.png`;
 					img.classList.add("inviteGuild");
+					img.alt = "";
 					document.getElementById("inviteimg")!.append(img);
 				} else {
 					const txt = guildjson.name

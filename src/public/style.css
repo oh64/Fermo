@@ -262,6 +262,7 @@ body {
 		height: 16px;
 		width: 16px;
 		cursor: pointer;
+		border: none;
 	}
 	.svg-plus {
 		width: 16px;
@@ -277,7 +278,11 @@ body {
 	width: fit-content;
 	cursor: pointer;
 	align-items: center;
-
+	> button {
+		background: none;
+		border: none;
+		padding: 0;
+	}
 	.svg-plainx {
 		margin-left: 10px;
 		width: 14px;
@@ -332,12 +337,17 @@ body {
 	min-width: 0;
 }
 .reses {
-	span {
+	span,
+	button {
 		background: #0000007a;
 		margin: 3px;
 		padding: 3px;
 		border-radius: 4px;
 		cursor: pointer;
+		border: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
 	}
 }
 .pollBody {
@@ -407,12 +417,17 @@ body {
 	}
 }
 .reses {
-	span {
+	span,
+	button {
 		background: #0000007a;
 		margin: 3px;
 		padding: 3px;
 		border-radius: 4px;
 		cursor: pointer;
+		border: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
 	}
 }
 .actConnectionDiv {
@@ -1156,6 +1171,21 @@ textarea:focus {
 	outline-offset: 0;
 }
 
+.skiplink {
+	position: absolute;
+	left: -9999px;
+	z-index: 20000;
+	padding: 8px 12px;
+	border-radius: 6px;
+	background: var(--secondary-bg, #16191b);
+	color: var(--primary-text, #dfdfdf);
+}
+
+.skiplink:focus-visible {
+	left: 8px;
+	top: 8px;
+}
+
 #typebox:focus-visible {
 	outline: none;
 }
@@ -1453,6 +1483,12 @@ textarea:focus {
 .svg-delete {
 	mask: url(./icons/delete.svg);
 	mask-size: contain !important;
+}
+
+button.svgicon {
+	background: var(--primary-text-soft);
+	border: none;
+	padding: 0;
 }
 
 .svg-category {
@@ -7307,6 +7343,7 @@ fieldset input[type="radio"] {
 	height: 28px;
 	padding: 5px;
 	border: none;
+	background: none;
 	border-radius: 6px;
 	cursor: pointer;
 	transition: transform 0.15s ease;

@@ -942,6 +942,7 @@ class Guild extends SnowFlake {
 						input.type = "text";
 						input.value = emjData.name;
 						input.className = "emojiNameInput";
+						input.setAttribute("aria-label", `${emjData.name} - ${I18n.a11y.name()}`);
 						nameSpan.replaceWith(input);
 						input.focus();
 						input.select();

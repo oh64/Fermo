@@ -211,6 +211,7 @@ function makeOpenpanelAnalyticsWidget(
 	slider.max = String(maxIndex);
 	slider.step = "1";
 	slider.value = String(maxIndex - OpenPanelAnalyticsModeValues.indexOf(currentMode));
+	slider.setAttribute("aria-label", title.textContent || "");
 	root.append(slider);
 
 	const description = document.createElement("p");
@@ -221,6 +222,7 @@ function makeOpenpanelAnalyticsWidget(
 		slider.value = String(maxIndex - OpenPanelAnalyticsModeValues.indexOf(mode));
 		const [modeTitle, modeDescription] = getOpenpanelAnalyticsModeText(mode);
 		title.textContent = modeTitle;
+		slider.setAttribute("aria-label", modeTitle);
 		description.textContent = modeDescription;
 	};
 
@@ -3164,6 +3166,7 @@ class Localuser {
 	static getFaviconImg() {
 		const img = document.createElement("img");
 		img.src = "/logo.webp";
+		img.alt = "";
 		return img;
 	}
 	last = "-1";
@@ -3521,6 +3524,7 @@ class Localuser {
 				};
 				const volumeInput = document.createElement("input");
 				volumeInput.type = "range";
+				volumeInput.setAttribute("aria-label", I18n.notiVolume());
 				volumeInput.value = prefs.notificationVolume + "";
 				volumeInput.min = "0";
 				volumeInput.max = "100";
@@ -4088,6 +4092,7 @@ class Localuser {
 							const input = document.createElement("input");
 							input.type = "checkbox";
 							input.checked = !!con.visibility;
+							input.setAttribute("aria-label", con.name);
 							input.onchange = () => {
 								fetch(this.info.api + "/users/@me/connections/" + con.type + "/" + con.id, {
 									method: "PATCH",
@@ -4386,6 +4391,7 @@ class Localuser {
 			const addInput = document.createElement("input");
 			addInput.type = "text";
 			addInput.placeholder = I18n.localuser.trustedDomainPlaceholder();
+			addInput.setAttribute("aria-label", I18n.localuser.trustedDomainPlaceholder());
 			addInput.classList.add("trustedDomainInput");
 
 			const addButton = document.createElement("button");
@@ -4464,6 +4470,7 @@ class Localuser {
 					const checkbox = document.createElement("input");
 					checkbox.type = "checkbox";
 					checkbox.checked = theme.enabled;
+					checkbox.setAttribute("aria-label", String(id));
 					checkbox.onchange = () => {
 						void setThemeEnabled(id, checkbox.checked);
 						refreshBtn.hidden = false;
@@ -4663,6 +4670,7 @@ class Localuser {
 				const urlInput = document.createElement("input");
 				urlInput.type = "text";
 				urlInput.placeholder = I18n.localuser.themeURL();
+				urlInput.setAttribute("aria-label", I18n.localuser.themeURL());
 				const importBtn = document.createElement("button");
 				importBtn.textContent = I18n.localuser.importTheme();
 				importBtn.onclick = async () => {
@@ -4949,6 +4957,7 @@ class Localuser {
 			const jankInfo = settings.addButton(I18n.jankInfo());
 			const img = document.createElement("img");
 			img.src = new URL("/logo.svg", import.meta.url).href;
+			img.alt = "";
 			jankInfo.addHTMLArea(img);
 			img.width = 128;
 			img.height = 128;
@@ -5452,6 +5461,7 @@ class Localuser {
 		const gifbox = document.createElement("div");
 		gifbox.classList.add("gifbox");
 		const search = document.createElement("input");
+		search.setAttribute("aria-label", I18n.search.search());
 		let gifs = gifbox;
 		const placeGifs = (
 			gifs: HTMLDivElement,
@@ -5623,6 +5633,7 @@ class Localuser {
 				div.classList.add("gifPreviewBox");
 				const img = document.createElement("img");
 				img.src = favs[0].src;
+				img.alt = "";
 				void this.refreshIfNeeded(img.src).then((url) => {
 					if (url !== img.src && img.isConnected) img.src = url;
 				});
@@ -5670,6 +5681,7 @@ class Localuser {
 				div.classList.add("gifPreviewBox");
 				const img = document.createElement("img");
 				img.src = category.src;
+				img.alt = "";
 				const title = document.createElement("span");
 				title.textContent = category.name;
 				div.append(img, title);
@@ -5972,6 +5984,7 @@ class Localuser {
 				if (item instanceof Member || item instanceof User) {
 					const img = document.createElement("img");
 					img.src = item.getpfpsrc();
+					img.alt = "";
 					img.style.borderRadius = "50%";
 					img.style.objectFit = "cover";
 					elm.appendChild(img);
@@ -6105,12 +6118,15 @@ class Localuser {
 				const input = document.createElement("input");
 				input.type = "text";
 				input.value = answers[i];
+				input.setAttribute("aria-label", I18n.a11y.answerN(String(i + 1)));
 				input.onchange = () => {
 					answers[si] = input.value;
 				};
 
-				const del = document.createElement("span");
+				const del = document.createElement("button");
+				del.type = "button";
 				del.classList.add("svg-delete", "svgicon");
+				del.setAttribute("aria-label", I18n.remove());
 				div.append(input, del);
 				del.onclick = () => {
 					answers.splice(si, 1);

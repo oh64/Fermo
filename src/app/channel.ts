@@ -2736,6 +2736,7 @@ class Channel extends SnowFlake {
 		const text = document.createElement("input");
 		text.type = "text";
 		text.classList.add("forumSearch");
+		text.setAttribute("aria-label", I18n.forum.creorsear());
 		headContainer.append(text);
 		text.placeholder = I18n.forum.creorsear();
 

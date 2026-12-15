@@ -516,6 +516,7 @@
 		"warnOffiline": "Instance is offline, can't connect"
 	},
 	"htmlPages": {
+		"skipToChat": "Skip to message box",
 		"addBot": "Add to guild",
 		"botAdded": "Bot added successfully!",
 		"alreadyHave": "Already have an account?",
@@ -1122,6 +1123,7 @@
 		"img": "Upload image",
 		"save": "Save changes",
 		"unsaved": "Careful, you have unsaved changes",
+		"close": "Close settings",
 		"showAll": "Show all $1",
 		"updates": {
 			"serviceWorkerMode": {
@@ -1275,5 +1277,23 @@
 	"widget": "Guild widget",
 	"widgetEnabled": "Widget enabled",
 	"yes": "Yes",
-	"yesterdayAt": "Yesterday at $1"
+	"yesterdayAt": "Yesterday at $1",
+	"a11y": {
+		"mic": "Microphone",
+		"settings": "Settings",
+		"name": "Name",
+		"answerN": "Answer $1",
+		"pin": "Pinned messages",
+		"inbox": "Inbox",
+		"upload": "Upload a file",
+		"gif": "GIFs",
+		"sticker": "Stickers",
+		"emoji": "Emoji",
+		"translate": "Translate",
+		"clearSearch": "Clear search",
+		"autoTranslate": "Auto-translate",
+		"sendMessage": "Send message",
+		"serversNav": "Servers",
+		"channelsNav": "Channels"
+	}
 }

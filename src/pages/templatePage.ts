@@ -35,6 +35,7 @@ if (window.location.pathname.startsWith("/template"))
 
 				const pfp = document.createElement("img");
 				pfp.src = user.pfpsrc;
+				pfp.alt = "";
 				pfp.classList.add("pfp");
 				userinfo.append(pfp);
 

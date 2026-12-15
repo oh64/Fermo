@@ -565,6 +565,52 @@ if (window.location.pathname.startsWith("/channels")) {
 		thisUser.showusersettings();
 	}
 
+	//accessible names + keyboard activation for the shell icon buttons
+	const shellLabels: [string, () => string][] = [
+		["mic", () => I18n.a11y.mic()],
+		["settings", () => I18n.a11y.settings()],
+		["pinnedM", () => I18n.a11y.pin()],
+		["searchX", () => I18n.a11y.clearSearch()],
+		["inboxM", () => I18n.a11y.inbox()],
+		["autoTranslateBtn", () => I18n.a11y.autoTranslate()],
+		["upload", () => I18n.a11y.upload()],
+		["gifTB", () => I18n.a11y.gif()],
+		["stickerTB", () => I18n.a11y.sticker()],
+		["translateTB", () => I18n.a11y.translate()],
+		["emojiTB", () => I18n.a11y.emoji()],
+		["mobileSend", () => I18n.a11y.sendMessage()],
+	];
+	for (const [id, label] of shellLabels) {
+		const elm = document.getElementById(id);
+		if (elm) elm.setAttribute("aria-label", label());
+	}
+	const serversNav = document.getElementById("servers");
+	if (serversNav) {
+		serversNav.setAttribute("role", "navigation");
+		serversNav.setAttribute("aria-label", I18n.a11y.serversNav());
+	}
+	const channelsNav = document.getElementById("channels");
+	if (channelsNav) {
+		channelsNav.setAttribute("role", "navigation");
+		channelsNav.setAttribute("aria-label", I18n.a11y.channelsNav());
+	}
+	//Enter/Space activate elements marked role="button"
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter" && event.key !== " ") return;
+		const target = event.target as HTMLElement | null;
+		if (!target || target.getAttribute("role") !== "button") return;
+		if (
+			target instanceof HTMLButtonElement ||
+			target instanceof HTMLInputElement ||
+			target instanceof HTMLSelectElement ||
+			target instanceof HTMLTextAreaElement ||
+			target instanceof HTMLAnchorElement
+		)
+			return;
+		event.preventDefault();
+		target.click();
+	});
+
 	(document.getElementById("settings") as HTMLImageElement).onclick = userSettings;
 	const memberListToggle = document.getElementById("memberlisttoggle") as HTMLInputElement;
 	const pageEl = document.getElementById("page") as HTMLDivElement | null;
