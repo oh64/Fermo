@@ -21,7 +21,7 @@
 		"cap-widget": "^0.1.56",
 		"gifenc": "^1.0.3",
 		"highlight.js": "^11.12.0",
-		"vite": "^8.0.12"
+		"vite": "^8.4.4"
 	},
 	"devDependencies": {
 		"@types/audioworklet": "^0.0.90",
