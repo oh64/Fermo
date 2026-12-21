@@ -1459,7 +1459,7 @@ class MarkDown {
 			}
 			return;
 		}
-		const alwaysConfirm = senderText || (localuser && host && this.isOwnOrigin(Url, localuser));
+		const alwaysConfirm = senderText || (!!host && this.isOwnOrigin(Url, localuser));
 		if (localuser && host && this.isOwnOrigin(Url, localuser)) {
 			const [, section, ...path] = Url.pathname.split("/");
 			if (section === "channels") {

@@ -4,13 +4,29 @@ import {Localuser} from "../app/localuser.js";
 import {createImg, Specialuser} from "./utils.js";
 import {getUserInfos} from "./storage/userInfos.js";
 await I18n.done;
-const menu = new Contextmenu<Specialuser, void>("");
+async function logoutAccount(specialUser: Specialuser, row: HTMLElement) {
+	const isCurrent =
+		specialUser.uid === Localuser.users.currentuser ||
+		sessionStorage.getItem("currentuser") === specialUser.uid;
+	if (await specialUser.logout()) {
+		delete Localuser.users.users[specialUser.uid];
+		row.remove();
+		if (isCurrent) {
+			const info = getUserInfos();
+			if (Object.keys(info.users).length > 0) {
+				window.location.href = "/channels/@me";
+			} else {
+				window.location.href = "/login";
+			}
+		}
+	}
+}
+
+const menu = new Contextmenu<{user: Specialuser; row: HTMLElement}, void>("");
 menu.addButton(
 	"Logout of account",
 	async function () {
-		if (await this.logout()) {
-			delete Localuser.users.users[this.uid];
-		}
+		await logoutAccount(this.user, this.row);
 	},
 	{color: "red"},
 );
@@ -78,18 +94,7 @@ export class AccountSwitcher {
 				logoutButton.addEventListener("click", async (e) => {
 					e.stopPropagation();
 					e.preventDefault();
-					if (await specialUser.logout()) {
-						delete Localuser.users.users[specialUser.uid];
-						userInfo.remove();
-						if (specialUser.uid === Localuser.users.currentuser) {
-							const info = getUserInfos();
-							if (Object.keys(info.users).length > 0) {
-								window.location.href = "/channels/@me";
-							} else {
-								window.location.href = "/login";
-							}
-						}
-					}
+					await logoutAccount(specialUser, userInfo);
 				});
 
 				userInfo.append(userDiv, logoutButton);
@@ -99,7 +104,13 @@ export class AccountSwitcher {
 						e.stopImmediatePropagation();
 						e.preventDefault();
 						console.log(e, e.clientX, e.clientY);
-						menu.makemenu(e.clientX, e.clientY, specialUser, undefined, table);
+						menu.makemenu(
+							e.clientX,
+							e.clientY,
+							{user: specialUser, row: userInfo},
+							undefined,
+							table,
+						);
 					}
 					return;
 				});
@@ -108,7 +119,13 @@ export class AccountSwitcher {
 						if (this.canLogOut) {
 							e.stopImmediatePropagation();
 							e.preventDefault();
-							menu.makemenu(e.clientX, e.clientY, specialUser, undefined, table);
+							menu.makemenu(
+								e.clientX,
+								e.clientY,
+								{user: specialUser, row: userInfo},
+								undefined,
+								table,
+							);
 						}
 						return;
 					}

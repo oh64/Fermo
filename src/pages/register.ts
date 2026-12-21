@@ -1,5 +1,5 @@
 import {I18n} from "../i18n.js";
-import {Specialuser, adduser, getInstanceUrls} from "../utils/utils.js";
+import {InstanceInfo, Specialuser, adduser, getInstanceUrls} from "../utils/utils.js";
 import type {InstanceUrls} from "../utils/utils.js";
 import {makeLogin} from "./login.js";
 import {MarkDown} from "../app/markdown.js";
@@ -13,10 +13,12 @@ export async function makeRegister(
 	const dialog = new Dialog("");
 	const opt = dialog.options;
 	opt.addTitle(I18n.htmlPages.createAccount());
+	let selectedInstance: InstanceInfo | undefined;
 	const picker = opt.addInstancePicker(
 		(info) => {
+			selectedInstance = info;
 			form.fetchURL = trimTrailingSlashes(info.api) + "/auth/register";
-			tosLogic(md);
+			tosLogic(md, info);
 		},
 		{instance},
 	);
@@ -28,8 +30,8 @@ export async function makeRegister(
 		(res) => {
 			if ("token" in res && typeof res.token == "string") {
 				const u = adduser({
-					serverurls: submittedUrls ?? getInstanceUrls(),
-					email: email.value,
+					serverurls: submittedUrls ?? selectedInstance ?? getInstanceUrls(),
+					email: submittedEmail ?? email.value,
 					token: res.token,
 				});
 				u.username = submittedName ?? user.value;
@@ -67,6 +69,7 @@ export async function makeRegister(
 	const p2 = form.addTextInput(I18n.htmlPages.pw2Field(), "password2", {password: true});
 
 	form.addDateInput(I18n.htmlPages.dobField(), "date_of_birth");
+	let submittedEmail: string | undefined;
 	let submittedName: string | undefined;
 	let submittedUrls: InstanceUrls | null | undefined;
 	form.addPreprocessor((e) => {
@@ -80,8 +83,9 @@ export async function makeRegister(
 		if (!check.checked) throw new FormError(checkbox, I18n.register.tos());
 		//@ts-expect-error it's there
 		e.consent = check.checked;
+		submittedEmail = email.value;
 		submittedName = user.value;
-		submittedUrls = getInstanceUrls();
+		submittedUrls = selectedInstance ?? getInstanceUrls();
 	});
 	const toshtml = document.createElement("div");
 	const md = document.createElement("span");
@@ -99,8 +103,10 @@ export async function makeRegister(
 	a.textContent = I18n.htmlPages.alreadyHave();
 	form.addHTMLArea(a);
 }
-async function tosLogic(box: HTMLElement) {
-	const instanceInfo = getInstanceUrls();
+async function tosLogic(
+	box: HTMLElement,
+	instanceInfo: InstanceUrls | null = getInstanceUrls(),
+) {
 	if (!instanceInfo?.api) {
 		console.warn("[register] No instance stored");
 		return;

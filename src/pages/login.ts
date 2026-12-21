@@ -4,7 +4,7 @@ import {I18n} from "../i18n.js";
 import {Dialog, Form, FormError} from "../app/settings.js";
 import {makeRegister} from "./register.js";
 import {trimTrailingSlashes} from "../utils/netUtils";
-function generateRecArea(recover = document.getElementById("recover")) {
+function generateRecArea(recover = document.getElementById("recover"), info?: InstanceInfo) {
 	if (!recover) return;
 	recover.innerHTML = "";
 	const can = localStorage.getItem("canRecover");
@@ -12,6 +12,11 @@ function generateRecArea(recover = document.getElementById("recover")) {
 		const a = document.createElement("a");
 		a.textContent = I18n.login.recover();
 		a.href = "/reset" + window.location.search;
+		if (info) {
+			a.onclick = () => {
+				localStorage.setItem("instanceinfo", JSON.stringify(info));
+			};
+		}
 		recover.append(a);
 	}
 }
@@ -36,11 +41,11 @@ async function recover(e: InstanceInfo, recover = document.getElementById("recov
 			}
 			res(true);
 			localStorage.setItem("canRecover", "true");
-			generateRecArea(recover);
+			generateRecArea(recover, e);
 		} catch {
 			res(false);
 			localStorage.removeItem("canRecover");
-			generateRecArea(recover);
+			generateRecArea(recover, e);
 		} finally {
 			res(false);
 		}
@@ -57,7 +62,9 @@ export async function makeLogin(
 	let form: Form;
 	let rec: HTMLDivElement;
 	let pendingInstance: InstanceInfo | undefined;
+	let selectedInstance: InstanceInfo | undefined;
 	const applyInstance = (info: InstanceInfo) => {
+		selectedInstance = info;
 		if (!form || !rec) {
 			pendingInstance = info;
 			return;
@@ -80,14 +87,44 @@ export async function makeLogin(
 
 	form = opt.addForm(
 		"",
-		(res) => {
-			if ("token" in res && typeof res.token == "string") {
+		async (res) => {
+			let token: string | undefined;
+			let accountEmail = submittedName ?? email.value;
+			let username = accountEmail;
+			const urls = submittedUrls ?? selectedInstance ?? getInstanceUrls();
+
+			if (submittedToken) {
+				if (!urls?.api) {
+					throw new FormError(email, I18n.login.invalid());
+				}
+				let meRes: Response;
+				try {
+					meRes = await fetch(trimTrailingSlashes(urls.api) + "/users/@me", {
+						headers: {
+							Authorization: submittedToken,
+						},
+					});
+				} catch {
+					throw new FormError(email, I18n.login.invalid());
+				}
+				if (!meRes.ok) {
+					throw new FormError(email, I18n.login.invalid());
+				}
+				const me = (await meRes.json()) as {id?: string; username?: string; email?: string};
+				accountEmail = me.email || me.username || me.id || "token";
+				username = me.username || accountEmail;
+				token = submittedToken;
+			} else if ("token" in res && typeof res.token == "string") {
+				token = res.token;
+			}
+
+			if (token) {
 				const u = adduser({
-					serverurls: submittedUrls ?? getInstanceUrls(),
-					email: submittedName ?? email.value,
-					token: res.token,
+					serverurls: urls,
+					email: accountEmail,
+					token,
 				});
-				u.username = submittedName ?? email.value;
+				u.username = username;
 				if (handle) {
 					handle(u);
 					dialog.hide();
@@ -135,18 +172,35 @@ export async function makeLogin(
 		const host = document.createElement("span");
 		host.classList.add("loginInstanceHost");
 		picker.hostDisplay = host;
-		status.append(label, host, picker.verify);
+		const warning = document.createElement("span");
+		warning.classList.add("verify", "instanceWarning");
+		picker.warningDisplay = warning;
+		status.append(label, host, picker.verify, warning);
 		picker.updateHostDisplay();
+		picker.updateWarning();
 		return status;
 	});
 
 	const email = form.addTextInput(I18n.htmlPages.emailField(), "login");
 	const password = form.addTextInput(I18n.htmlPages.pwField(), "password", {password: true});
 	let submittedName: string | undefined;
+	let submittedToken: string | undefined;
 	let submittedUrls: InstanceUrls | null | undefined;
 	form.addPreprocessor(() => {
-		submittedName = email.value;
-		submittedUrls = getInstanceUrls();
+		const urls = selectedInstance ?? getInstanceUrls();
+		submittedUrls = urls;
+		const tokenCandidate = email.value.trim();
+		if (!password.value && tokenCandidate) {
+			submittedToken = tokenCandidate;
+			submittedName = undefined;
+			form.fetchURL = "";
+		} else {
+			submittedToken = undefined;
+			submittedName = email.value;
+			if (urls?.api) {
+				form.fetchURL = trimTrailingSlashes(urls.api) + "/auth/login";
+			}
+		}
 	});
 	form.addCaptcha();
 	const a = document.createElement("a");

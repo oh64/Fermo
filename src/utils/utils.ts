@@ -973,6 +973,7 @@ const checkInstance = Object.assign(
 		loginButton = (document.getElementById("loginButton") ||
 			document.getElementById("createAccount") ||
 			document.createElement("button")) as HTMLButtonElement,
+		persist = true,
 	) {
 		await instancefetch;
 		try {
@@ -982,7 +983,9 @@ const checkInstance = Object.assign(
 			const instanceinfo = (await getapiurls(instanceValue)) as InstanceInfo;
 			if (instanceinfo) {
 				instanceinfo.value = instanceValue;
-				localStorage.setItem("instanceinfo", JSON.stringify(instanceinfo));
+				if (persist) {
+					localStorage.setItem("instanceinfo", JSON.stringify(instanceinfo));
+				}
 				verify!.textContent = I18n.login.allGood();
 				loginButton.disabled = false;
 				if (checkInstance.alt) {

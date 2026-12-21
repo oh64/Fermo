@@ -213,7 +213,7 @@ class Embed {
 	generateImage() {
 		const div = document.createElement("div");
 		div.classList.add("messageimgdiv");
-		const src = this.json.thumbnail.proxy_url;
+		const src = this.json.thumbnail.proxy_url || this.json.thumbnail.url;
 		const build = () => {
 			const img = createImg(src);
 			img.classList.add("messageimg");
@@ -224,7 +224,8 @@ class Embed {
 						{
 							id: "",
 							filename: "",
-							url: this.json.thumbnail.proxy_url,
+							url: this.json.thumbnail.url || src,
+							proxy_url: this.json.thumbnail.proxy_url,
 							size: -1,
 							content_type: "image/",
 						},
@@ -313,7 +314,7 @@ class Embed {
 					]);
 					full.show();
 				};
-				const thumbSrc = this.json.thumbnail.proxy_url;
+				const thumbSrc = this.json.thumbnail.proxy_url || this.json.thumbnail.url;
 				td.append(gateOrLoad(img, thumbSrc, this.localuser.info, () => (img.src = thumbSrc)));
 			}
 			trtop.append(td);

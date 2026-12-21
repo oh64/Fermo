@@ -1,12 +1,11 @@
 import {I18n} from "../i18n.js";
 import {AccountSwitcher} from "../utils/switcher.js";
-import {createImg, getBulkUsers} from "../utils/utils.js";
+import {createImg} from "../utils/utils.js";
 import {getUserInfos, setUserInfos} from "../utils/storage/userInfos.js";
 import {hasOwnKey} from "../utils/safety.js";
 import {findJoinableAccounts} from "../utils/instanceJoin.js";
 if (window.location.pathname.startsWith("/invite"))
 	(async () => {
-		const users = getBulkUsers();
 		const well = new URLSearchParams(window.location.search).get("instance") || "Spacebar";
 		const {joinable, urls} = await findJoinableAccounts(well);
 		await I18n.done;
@@ -95,13 +94,12 @@ if (window.location.pathname.startsWith("/invite"))
 					Authorization: user.token,
 				},
 			}).then(() => {
-				users.currentuser = user.uid;
-				sessionStorage.setItem("currentuser", user.uid);
 				const fresh = getUserInfos();
-				for (const uid of Object.keys(users.users)) {
-					if (!hasOwnKey(fresh.users, uid)) delete users.users[uid];
+				if (hasOwnKey(fresh.users, user.uid)) {
+					fresh.currentuser = user.uid;
+					sessionStorage.setItem("currentuser", user.uid);
 				}
-				setUserInfos(users);
+				setUserInfos(fresh);
 				window.location.href = "/channels/" + guildinfo.id;
 			});
 		}

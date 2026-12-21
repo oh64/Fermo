@@ -7,6 +7,8 @@
 const LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
 /** Schemes that may be loaded as a subresource or put in an href. */
 const HTTP_SCHEMES = new Set(["http:", "https:"]);
+/** Schemes used for WebSocket gateway connections. */
+const WS_SCHEMES = new Set(["ws:", "wss:"]);
 
 function parseWithScheme(url: string, schemes: Set<string>): URL | null {
 	if (!url || !URL.canParse(url)) return null;
@@ -28,6 +30,12 @@ export function parseLinkUrl(url: string | undefined): URL | null {
 export function parseHttpUrl(url: string | undefined): URL | null {
 	if (!url) return null;
 	return parseWithScheme(url, HTTP_SCHEMES);
+}
+
+/** Parse a WebSocket gateway url (ws: or wss:) */
+export function parseWsUrl(url: string | undefined): URL | null {
+	if (!url) return null;
+	return parseWithScheme(url, WS_SCHEMES);
 }
 
 /** True if the url is a well formed http(s) url */

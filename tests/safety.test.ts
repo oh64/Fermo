@@ -3,6 +3,7 @@ import {
 	isUnsafeJsonKey,
 	isAssignableJsonKey,
 	parseLinkUrl,
+	parseWsUrl,
 	isHttpUrl,
 	originMatches,
 } from "../src/utils/safety.js";
@@ -67,6 +68,19 @@ describe("isHttpUrl", () => {
 		expect(isHttpUrl("blob:abc")).toBe(false);
 		expect(isHttpUrl("data:x")).toBe(false);
 		expect(isHttpUrl(undefined)).toBe(false);
+	});
+});
+
+describe("parseWsUrl", () => {
+	it("accepts ws and wss", () => {
+		expect(parseWsUrl("wss://gateway.example")?.origin).toBe("wss://gateway.example");
+		expect(parseWsUrl("ws://localhost:3001")?.origin).toBe("ws://localhost:3001");
+	});
+	it("rejects non-ws schemes and invalid urls", () => {
+		expect(parseWsUrl("https://gateway.example")).toBeNull();
+		expect(parseWsUrl("javascript:alert(1)")).toBeNull();
+		expect(parseWsUrl("not a url")).toBeNull();
+		expect(parseWsUrl(undefined)).toBeNull();
 	});
 });
 

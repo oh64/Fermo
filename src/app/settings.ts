@@ -1380,7 +1380,7 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 			const thiscur = ++cur;
 			await new Promise((res) => setTimeout(res, 500));
 			if (thiscur === cur) {
-				this.validate();
+				this.validate(true);
 			}
 		};
 
@@ -1394,20 +1394,20 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 	button?: HTMLButtonElement;
 	input = document.createElement("input");
 	warningElm?: HTMLElement;
+	warningDisplay?: HTMLElement;
 	hostDisplay?: HTMLElement;
 	updateWarning() {
-		const elm = this.warningElm;
-		if (!elm) return;
 		const value = this.input.value.trim();
-		if (!value || !isInstanceListLoaded()) {
-			elm.textContent = "";
-			return;
+		let text = "";
+		if (value && isInstanceListLoaded()) {
+			const known = getInstances().some((instance) => {
+				const url = instance.url || instance.urls?.wellknown;
+				return !!url && url.toLowerCase() === value.toLowerCase();
+			});
+			text = known ? "" : I18n.instanceUnknownWarning(value);
 		}
-		const known = getInstances().some((instance) => {
-			const url = instance.url || instance.urls?.wellknown;
-			return !!url && url.toLowerCase() === value.toLowerCase();
-		});
-		elm.textContent = known ? "" : I18n.instanceUnknownWarning(value);
+		if (this.warningElm) this.warningElm.textContent = text;
+		if (this.warningDisplay) this.warningDisplay.textContent = text;
 	}
 	updateHostDisplay() {
 		if (!this.hostDisplay) return;
@@ -1423,9 +1423,9 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 		}
 		this.hostDisplay.textContent = shown;
 	}
-	async validate() {
+	async validate(persist = false) {
 		const validation = ++this.validation;
-		const urls = await checkInstance(this.input.value, this.verify, this.button);
+		const urls = await checkInstance(this.input.value, this.verify, this.button, persist);
 		if (validation === this.validation) {
 			this.updateWarning();
 			this.updateHostDisplay();
@@ -1437,7 +1437,7 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 	giveButton(button: HTMLButtonElement | undefined) {
 		this.button = button;
 		if (this.input.value) {
-			this.validate();
+			this.validate(false);
 		} else if (button) {
 			button.disabled = true;
 		}
@@ -1475,7 +1475,7 @@ class InstancePicker implements OptionsElement<InstanceInfo | null> {
 			picker.updateWarning();
 			picker.updateHostDisplay();
 			if (picker.button) {
-				picker.validate();
+				picker.validate(false);
 			}
 		}
 
@@ -2049,7 +2049,35 @@ class FormError extends Error {
 }
 async function handle2fa(json: any, api: string): Promise<false | any> {
 	if (json.ticket) {
+		let serverHost = "";
+		try {
+			serverHost = new URL(api).host;
+		} catch {}
 		if (json.webauthn) {
+			const confirmed = await new Promise<boolean>((resolve) => {
+				let settled = false;
+				const finish = (val: boolean) => {
+					if (settled) return;
+					settled = true;
+					resolve(val);
+				};
+				const confirmDialog = new Dialog("");
+				confirmDialog.options.addTitle(I18n["2faCode"]());
+				if (serverHost) {
+					confirmDialog.options.addText(serverHost);
+				}
+				confirmDialog.options.addButtonInput("", I18n.ok(), () => {
+					confirmDialog.hide();
+					finish(true);
+				});
+				confirmDialog.options.addButtonInput("", I18n.dismiss(), () => {
+					confirmDialog.hide();
+					finish(false);
+				});
+				confirmDialog.onhide = () => finish(false);
+				confirmDialog.show().parentElement!.style.zIndex = "200";
+			});
+			if (!confirmed) return false;
 			const challenge = JSON.parse(json.webauthn)
 				.publicKey as PublicKeyCredentialRequestOptionsJSON;
 			challenge.challenge = challenge.challenge
@@ -2112,10 +2140,6 @@ async function handle2fa(json: any, api: string): Promise<false | any> {
 					},
 				);
 				form.addTitle(I18n["2faCode"]());
-				let serverHost = "";
-				try {
-					serverHost = new URL(api).host;
-				} catch {}
 				if (serverHost) {
 					form.addText(serverHost);
 				}

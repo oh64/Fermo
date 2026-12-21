@@ -112,6 +112,7 @@ import {
 	ownSet,
 	ownSlot,
 	parseHttpUrl,
+	parseWsUrl,
 	randomBase32,
 } from "../utils/safety.js";
 import {SnowFlake} from "../ui/snowflake.js";
@@ -570,7 +571,7 @@ class Localuser {
 		this.info = this.serverurls;
 		this.storedOrigins = {
 			api: parseHttpUrl(this.serverurls.api)?.origin,
-			gateway: parseHttpUrl(this.serverurls.gateway)?.origin,
+			gateway: parseWsUrl(this.serverurls.gateway)?.origin,
 		};
 		SW.postMessage({
 			code: "canRefresh",
@@ -1697,7 +1698,7 @@ class Localuser {
 	private originsMatchStored(urls: {api: string; gateway: string}): boolean {
 		if (!this.storedOrigins) return false;
 		const api = parseHttpUrl(urls.api)?.origin;
-		const gateway = parseHttpUrl(urls.gateway)?.origin;
+		const gateway = parseWsUrl(urls.gateway)?.origin;
 		if (!api || !gateway) return false;
 		return api === this.storedOrigins.api && gateway === this.storedOrigins.gateway;
 	}
@@ -4928,10 +4929,16 @@ class Localuser {
 						const serverurls = users[uid].serverurls;
 						const key = serverurls.value ?? serverurls.wellknown ?? serverurls.api;
 						const fresh = await getapiurls(key);
+						const freshApi = parseHttpUrl(fresh?.api)?.origin;
+						const storedApi = parseHttpUrl(serverurls.api)?.origin;
+						const freshGateway = parseWsUrl(fresh?.gateway)?.origin;
+						const storedGateway = parseWsUrl(serverurls.gateway)?.origin;
 						const sameHost =
 							!!fresh &&
-							parseHttpUrl(fresh.api)?.origin === parseHttpUrl(serverurls.api)?.origin &&
-							parseHttpUrl(fresh.gateway)?.origin === parseHttpUrl(serverurls.gateway)?.origin;
+							!!freshApi &&
+							!!freshGateway &&
+							freshApi === storedApi &&
+							freshGateway === storedGateway;
 						console.log(key, fresh);
 						return [uid, sameHost ? fresh : serverurls] as const;
 					}),

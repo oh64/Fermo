@@ -53,7 +53,7 @@ export class UserPreferences {
 	autoThemeUpdates: boolean = false;
 
 	// privacy
-	clickToLoadRemoteMedia: boolean = false;
+	clickToLoadRemoteMedia: boolean = true;
 
 	constructor(init?: Partial<UserPreferences>) {
 		Object.assign(this, init);
@@ -63,9 +63,9 @@ export class UserPreferences {
 export function clickToLoadRemoteMediaEnabled(): boolean {
 	try {
 		const prefs = readStorageJson<Partial<UserPreferences>>("userPreferences", {});
-		return prefs.clickToLoadRemoteMedia === true;
+		return prefs.clickToLoadRemoteMedia !== false;
 	} catch {
-		return false;
+		return true;
 	}
 }
 
