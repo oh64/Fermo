@@ -161,10 +161,8 @@ if (window.location.pathname.startsWith("/channels")) {
 					}
 					initOpenpanel();
 					thisUser.identifyOpenpanelUser();
-					sendOpenpanelAnalytics("app_loaded", {
-						startup_ms: Math.round(performance.now() - startupStarted),
-					});
 				}
+				const gatewayMs = Math.round(performance.now() - startupStarted);
 				recordStartup("gateway", performance.now() - startupStarted);
 				showChangelogPopup();
 				if (templateID) {
@@ -179,10 +177,13 @@ if (window.location.pathname.startsWith("/channels")) {
 					}
 				}
 				console.warn("huh2");
-				sendOpenpanelAnalytics("initial_channel_loaded", {
-					startup_ms: Math.round(performance.now() - startupStarted),
-					route: window.location.pathname.startsWith("/channels") ? "channel" : "home",
-				});
+				if (!__RM_SOVRAHI__) {
+					sendOpenpanelAnalytics("app_loaded", {
+						gateway_ms: gatewayMs,
+						startup_ms: Math.round(performance.now() - startupStarted),
+						route: window.location.pathname.startsWith("/channels") ? "channel" : "home",
+					});
+				}
 				recordStartup("ready", performance.now() - startupStarted);
 				console.log("done loading");
 			} catch (e) {

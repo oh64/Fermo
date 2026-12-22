@@ -146,8 +146,9 @@ export function initOpenpanel(force = false): OpenPanelInstance | null {
 	}
 	if (!unloadTrackingInstalled) {
 		unloadTrackingInstalled = true;
-		window.addEventListener("beforeunload", () => {
+		window.addEventListener("pagehide", () => {
 			if (!op || !canTrackSessionEvents() || !sessionOpenTracked) return;
+			sessionOpenTracked = false;
 			safeOpenpanelCall(
 				op.track("session_close", {
 					mode: getTrackingMode(),
@@ -223,6 +224,7 @@ export function isOpenpanelUrl(input: RequestInfo | URL): boolean {
 
 export function clearOpenpanel(): void {
 	if (op && canTrackSessionEvents() && sessionOpenTracked) {
+		sessionOpenTracked = false;
 		safeOpenpanelCall(
 			op.track("session_close", {
 				mode: getTrackingMode(),

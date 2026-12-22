@@ -851,7 +851,9 @@ class Localuser {
 			returny = res;
 			ws.addEventListener("open", (_event) => {
 				console.log("WebSocket connected");
-				sendOpenpanelAnalytics("ws_connected", {resume});
+				if (resume) {
+					sendOpenpanelAnalytics("ws_connected", {resume});
+				}
 				if (resume) {
 					ws.send(
 						JSON.stringify({
