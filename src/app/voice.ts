@@ -302,26 +302,41 @@ export type voiceStatusStr =
 	| "wsOpen"
 	| "wsAuth"
 	| "left";
-class UserVolume {
-	gain!: GainNode;
+export const OPUS_FMTP = "minptime=20;useinbandfec=1;usedtx=0";
+export const VOICE_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+	echoCancellation: true,
+	noiseSuppression: true,
+	autoGainControl: false,
+	sampleRate: 48000,
+};
+
+export class UserVolume {
+	gain: GainNode;
+	source: MediaStreamAudioSourceNode;
+	audio: HTMLAudioElement;
 	id: string;
 	set volume(vol: number) {
 		this.gain.gain.value = vol;
 	}
-	constructor(media: MediaStream, id: string) {
-		this.startAudio(media);
+	constructor(media: MediaStream, id: string, context: AudioContext) {
 		this.id = id;
-	}
-	async startAudio(media: MediaStream) {
-		const context = new AudioContext();
 		this.gain = context.createGain();
-		console.log(context);
-		await context.resume();
-		const ss = context.createMediaStreamSource(media);
-		console.log(media, ss);
-		new Audio().srcObject = media; //weird I know, but it's for chromium/webkit bug
-		ss.connect(this.gain);
+		if (context.state === "suspended") {
+			void context.resume();
+		}
+		this.source = context.createMediaStreamSource(media);
+		this.audio = new Audio();
+		this.audio.muted = true;
+		this.audio.srcObject = media;
+		void this.audio.play?.().catch(() => {});
+		this.source.connect(this.gain);
 		this.gain.connect(context.destination);
+	}
+	dispose() {
+		this.source.disconnect();
+		this.gain.disconnect();
+		this.audio.pause?.();
+		this.audio.srcObject = null;
 	}
 }
 class Voice {
@@ -385,6 +400,11 @@ class Voice {
 		}
 		this.speakingMap.delete(userid);
 		this.userids.delete(userid);
+		const uVol = this.uVolMap.get(userid);
+		if (uVol) {
+			uVol.dispose();
+			this.uVolMap.delete(userid);
+		}
 		console.log(this.userids, userid);
 		//there's more for sure, but this is "good enough" for now
 		this.onMemberChange(userid, false);
@@ -547,7 +567,7 @@ a=group:BUNDLE ${bundles.join(" ")}\r`;
 m=audio ${parsed1.port} UDP/TLS/RTP/SAVPF ${port}\r
 ${cline}\r
 a=rtpmap:${port} opus/48000/2\r
-a=fmtp:${port} minptime=10;useinbandfec=1;usedtx=1\r
+a=fmtp:${port} ${OPUS_FMTP}\r
 a=rtcp:${rtcport}\r
 a=rtcp-fb:${port} transport-cc\r
 a=setup:passive\r
@@ -807,30 +827,6 @@ a=rtcp-mux\r`;
 		console.log(this.ssrcMap);
 		try {
 			console.error("start 12");
-			if (!video_ssrc)
-				this.sendWS(
-					JSON.stringify({
-						op: 12,
-						d: {
-							audio_ssrc: 0,
-							video_ssrc: 0,
-							rtx_ssrc: 0,
-							streams: [
-								{
-									type: "video",
-									rid: "100",
-									ssrc: video_ssrc,
-									active: !!video_ssrc,
-									quality: 100,
-									rtx_ssrc: rtx_ssrc,
-									max_bitrate: 2500000, //TODO
-									max_framerate, //TODO
-									max_resolution: {type: "fixed", width, height},
-								},
-							],
-						},
-					}),
-				);
 			this.sendWS(
 				JSON.stringify({
 					op: 12,
@@ -865,45 +861,60 @@ a=rtcp-mux\r`;
 			console.error(e);
 		}
 	}
-	micContext = new AudioContext();
-	streamDest?: MediaStreamAudioDestinationNode;
-	micNode = this.micContext.createGain();
-	makeMicOuts() {
-		//if (this.streamDest) this.streamDest.disconnect(this.micNode);
-		this.streamDest = this.micContext.createMediaStreamDestination();
-		this.micNode.gain.setValueAtTime(1, this.micContext.currentTime);
-
-		if (!this.owner.mute) this.micNode.connect(this.streamDest);
-
-		return this.streamDest.stream;
+	private audioContext?: AudioContext;
+	private micSource?: MediaStreamAudioSourceNode;
+	private micAnalyser?: AnalyserNode;
+	private speakingInterval?: ReturnType<typeof setInterval>;
+	getAudioContext(): AudioContext {
+		if (!this.audioContext || this.audioContext.state === "closed") {
+			this.audioContext = new AudioContext();
+		}
+		return this.audioContext;
 	}
 	async giveMicTrack(stream: MediaStream) {
-		/*
-		const audioStream = await ;
-
-		*/
 		if (this.micTrack) this.micTrack.stop();
-		this.micContext.resume();
-		const microphone = this.micContext.createMediaStreamSource(stream);
-		microphone.connect(this.micNode);
+		if (this.micSource) {
+			this.micSource.disconnect();
+			this.micSource = undefined;
+		}
 		const [track] = stream.getAudioTracks();
+		if (!track) return;
 		this.micTrack = track;
-		track.enabled = true;
+		track.enabled = !this.owner.mute;
+		if (this.mic) {
+			await this.mic.sender.replaceTrack(track);
+		}
+		if (this.micAnalyser) {
+			const ctx = this.getAudioContext();
+			if (ctx.state === "suspended") void ctx.resume();
+			this.micSource = ctx.createMediaStreamSource(stream);
+			this.micSource.connect(this.micAnalyser);
+		}
 	}
 	senders: Set<RTCRtpSender> = new Set();
 	recivers = new Set<RTCRtpReceiver>();
 	ssrcMap: Map<RTCRtpSender, number> = new Map();
 	speaking = false;
 	async setupMic() {
-		const analyser = this.micContext.createAnalyser();
+		if (this.speakingInterval) clearInterval(this.speakingInterval);
+		const ctx = this.getAudioContext();
+		const analyser = ctx.createAnalyser();
 		analyser.smoothingTimeConstant = 0;
 		analyser.fftSize = 32;
-
-		this.micNode.connect(analyser);
+		this.micAnalyser = analyser;
+		if (this.micTrack && !this.micSource) {
+			if (ctx.state === "suspended") void ctx.resume();
+			this.micSource = ctx.createMediaStreamSource(new MediaStream([this.micTrack]));
+			this.micSource.connect(analyser);
+		}
 		const array = new Float32Array(1);
-		const interval = setInterval(() => {
+		this.speakingInterval = setInterval(() => {
 			if (!this.ws) {
-				clearInterval(interval);
+				if (this.speakingInterval) {
+					clearInterval(this.speakingInterval);
+					this.speakingInterval = undefined;
+				}
+				return;
 			}
 			if (!this.owner.mute) analyser.getFloatFrequencyData(array);
 			const value = this.owner.mute ? -Infinity : array[0] + 65;
@@ -973,10 +984,8 @@ a=rtcp-mux\r`;
 		console.log(this.reciverMap);
 	}
 	updateMute() {
-		if (this.owner.mute) {
-			if (this.streamDest) this.micNode.disconnect(this.streamDest);
-		} else {
-			if (this.streamDest) this.micNode.connect(this.streamDest);
+		if (this.micTrack) {
+			this.micTrack.enabled = !this.owner.mute;
 		}
 		//this.pc?.setLocalDescription();
 		this.makeOp12();
@@ -1089,6 +1098,7 @@ a=rtcp-mux\r`;
 			bundlePolicy: "max-bundle",
 		});
 		pc.ontrack = async (e) => {
+			if (!this.open) return;
 			this.status = "done";
 			this.onconnect();
 			const media = e.streams[0];
@@ -1129,7 +1139,9 @@ a=rtcp-mux\r`;
 			for (const track of media.getTracks()) {
 				console.log(track);
 			}
-			const a = new UserVolume(media, userId);
+			const prev = this.uVolMap.get(userId);
+			if (prev) prev.dispose();
+			const a = new UserVolume(media, userId, this.getAudioContext());
 			this.uVolMap.set(userId, a);
 			this.onUserVol(a);
 
@@ -1137,11 +1149,9 @@ a=rtcp-mux\r`;
 			console.log(this.recivers);
 		};
 		if (!this.settings.stream) {
-			const outStream = this.makeMicOuts();
-			/*
-
-			*/
-			const sender = pc.addTransceiver(outStream.getTracks()[0]);
+			const sender = this.micTrack
+				? pc.addTransceiver(this.micTrack, {direction: "sendonly"})
+				: pc.addTransceiver("audio", {direction: "sendonly"});
 			this.mic = sender;
 			this.senders.add(sender.sender);
 			console.log(sender);
@@ -1489,6 +1499,27 @@ a=rtcp-mux\r`;
 		this.micTrack?.stop();
 		this.micTrack = undefined;
 		this.mic = undefined;
+		if (this.speaking) {
+			this.speaking = false;
+			this.onSpeakingChange(this.userid, 0);
+		}
+		if (this.speakingInterval) {
+			clearInterval(this.speakingInterval);
+			this.speakingInterval = undefined;
+		}
+		if (this.micSource) {
+			this.micSource.disconnect();
+			this.micSource = undefined;
+		}
+		this.micAnalyser = undefined;
+		for (const uVol of this.uVolMap.values()) {
+			uVol.dispose();
+		}
+		this.uVolMap.clear();
+		if (this.audioContext && this.audioContext.state !== "closed") {
+			void this.audioContext.close().catch(() => {});
+		}
+		this.audioContext = undefined;
 		this.off = undefined;
 		this.counter = undefined;
 		this.offer = undefined;

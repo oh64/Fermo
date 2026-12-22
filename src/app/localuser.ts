@@ -55,7 +55,7 @@ import {Dialog, Form, FormError, Options, PopUp, Settings} from "./settings.js";
 import {getTextNodeAtPosition, MarkDown, saveCaretPosition} from "./markdown.js";
 import {Bot} from "./bot.js";
 import {Role} from "./role.js";
-import {VoiceFactory, voiceStatusStr} from "./voice.js";
+import {VOICE_AUDIO_CONSTRAINTS, VoiceFactory, voiceStatusStr} from "./voice.js";
 import {I18n, langmap} from "../i18n.js";
 import {AutoTranslationService} from "../services/autoTranslation.js";
 import {
@@ -1520,6 +1520,7 @@ class Localuser {
 		try {
 			device = await navigator.mediaDevices.getUserMedia({
 				audio: {
+					...VOICE_AUDIO_CONSTRAINTS,
 					deviceId: {exact: d.deviceId},
 				},
 			});
@@ -1546,6 +1547,7 @@ class Localuser {
 				try {
 					stream = await navigator.mediaDevices.getUserMedia({
 						audio: {
+							...VOICE_AUDIO_CONSTRAINTS,
 							deviceId: {exact: d.deviceId},
 						},
 					});
@@ -1561,7 +1563,10 @@ class Localuser {
 			}
 		}
 		try {
-			stream = await navigator.mediaDevices.getUserMedia({video: false, audio: true});
+			stream = await navigator.mediaDevices.getUserMedia({
+				video: false,
+				audio: VOICE_AUDIO_CONSTRAINTS,
+			});
 		} catch (e) {
 			console.warn("Failed to get microphone", e);
 			return undefined;
