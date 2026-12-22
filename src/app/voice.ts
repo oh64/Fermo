@@ -1436,7 +1436,7 @@ a=rtcp-mux\r`;
 			return;
 		}
 		this.status = "wsAuth";
-		ws.send(
+		this.sendWS(
 			JSON.stringify({
 				op: 0,
 				d: {

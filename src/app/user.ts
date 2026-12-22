@@ -536,6 +536,7 @@ class User extends SnowFlake {
 				visible: function (member) {
 					if (!member) return false;
 					const us = member.guild.member;
+					if (!us) return false;
 					if (member.id === us.id) {
 						return false;
 					}
@@ -558,6 +559,7 @@ class User extends SnowFlake {
 				visible: function (member) {
 					if (!member) return false;
 					const us = member.guild.member;
+					if (!us) return false;
 					if (member.id === us.id) {
 						return false;
 					}
@@ -594,8 +596,7 @@ class User extends SnowFlake {
 				visible: (member) => {
 					if (!member) return false;
 					const us = member.guild.member;
-					console.log(us.hasPermission("MANAGE_ROLES"));
-					return us.hasPermission("MANAGE_ROLES") || false;
+					return us?.hasPermission("MANAGE_ROLES") || false;
 				},
 			},
 		);
@@ -621,8 +622,7 @@ class User extends SnowFlake {
 				visible: (member) => {
 					if (!member) return false;
 					const us = member.guild.member;
-					console.log(us.hasPermission("MANAGE_ROLES"));
-					return us.hasPermission("MANAGE_ROLES") || false;
+					return us?.hasPermission("MANAGE_ROLES") || false;
 				},
 			},
 		);

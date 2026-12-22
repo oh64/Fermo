@@ -21,6 +21,11 @@ export async function initSentry(): Promise<void> {
 		environment: environment || "production",
 		tracesSampleRate,
 		release: __FERMO_RELEASE__,
+		ignoreErrors: [
+			/Failed to fetch/i,
+			/NetworkError when attempting to fetch resource/i,
+			/Load failed/i,
+		],
 		integrations: (defaultIntegrations) => {
 			return defaultIntegrations.filter((i) => i.name !== "BrowserSession");
 		},
