@@ -1089,6 +1089,45 @@ if (window.location.pathname.startsWith("/channels")) {
 		});
 	}
 
+	const voiceResizeHandle = document.getElementById("voiceResizeHandle");
+	const voiceArea = document.getElementById("voiceArea");
+	const chatArea = document.getElementById("chatArea");
+	if (voiceResizeHandle && voiceArea && chatArea) {
+		let dragging = false;
+		let pointerId: number | null = null;
+		const updateVoiceChatWidth = (clientX: number) => {
+			const container = voiceArea.parentElement;
+			if (!container) return;
+			const rect = container.getBoundingClientRect();
+			const chatWidth = Math.max(240, Math.min(rect.right - clientX, rect.width - 240));
+			chatArea.style.flex = `0 0 ${chatWidth}px`;
+			voiceArea.style.flex = "1 1 0";
+			localStorage.setItem("voiceChatWidth", `${chatWidth}`);
+		};
+		voiceResizeHandle.addEventListener("pointerdown", (event) => {
+			dragging = true;
+			pointerId = event.pointerId;
+			voiceResizeHandle.setPointerCapture(event.pointerId);
+			document.body.style.userSelect = "none";
+			document.body.style.cursor = "col-resize";
+			event.preventDefault();
+		});
+		document.addEventListener("pointermove", (event) => {
+			if (!dragging) return;
+			updateVoiceChatWidth(event.clientX);
+		});
+		document.addEventListener("pointerup", () => {
+			if (!dragging) return;
+			dragging = false;
+			if (pointerId !== null) {
+				voiceResizeHandle.releasePointerCapture(pointerId);
+				pointerId = null;
+			}
+			document.body.style.userSelect = "";
+			document.body.style.cursor = "";
+		});
+	}
+
 	const focusColumn = (pane: "main" | "split") => {
 		const target = thisUser.splitChannel ?? thisUser.focusChannel;
 		if (!target) return;

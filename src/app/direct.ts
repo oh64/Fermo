@@ -62,6 +62,11 @@ class Direct extends Guild {
 	getHTML() {
 		const voiceArea = document.getElementById("voiceArea") as HTMLElement;
 		voiceArea.innerHTML = "";
+		const voiceResizeHandle = document.getElementById("voiceResizeHandle");
+		if (voiceResizeHandle) voiceResizeHandle.hidden = true;
+		const chatArea = document.getElementById("chatArea");
+		chatArea?.style.removeProperty("flex");
+		voiceArea.style.removeProperty("flex");
 		const sideContainDiv = document.getElementById("sideContainDiv");
 		if (sideContainDiv) {
 			sideContainDiv.classList.remove("searchDiv");

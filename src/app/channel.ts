@@ -2929,14 +2929,27 @@ class Channel extends SnowFlake {
 		const chatArea = document.getElementById("chatArea") as HTMLElement;
 
 		const voiceArea = document.getElementById("voiceArea") as HTMLElement;
+		const voiceResizeHandle = document.getElementById("voiceResizeHandle");
 		voiceArea.innerHTML = "";
 		if (getMessages && this.type !== 2) {
 			chatArea.style.removeProperty("display");
+			chatArea.style.removeProperty("flex");
+			voiceArea.style.removeProperty("flex");
+			if (voiceResizeHandle) voiceResizeHandle.hidden = true;
 		} else {
 			if (this.voiceMode === "VoiceOnly") {
 				chatArea.style.setProperty("display", "none");
+				chatArea.style.removeProperty("flex");
+				voiceArea.style.removeProperty("flex");
+				if (voiceResizeHandle) voiceResizeHandle.hidden = true;
 			} else {
 				chatArea.style.removeProperty("display");
+				if (voiceResizeHandle) voiceResizeHandle.hidden = false;
+				const savedWidth = Number(localStorage.getItem("voiceChatWidth"));
+				if (Number.isFinite(savedWidth) && savedWidth >= 240) {
+					chatArea.style.flex = `0 0 ${savedWidth}px`;
+					voiceArea.style.flex = "1 1 0";
+				}
 				getMessages = true;
 			}
 			this.setUpVoiceArea();
@@ -3041,17 +3054,23 @@ class Channel extends SnowFlake {
 		} else {
 			(document.getElementById("typebox") as HTMLDivElement).blur();
 		}
-		if (getMessages) await this.putmessages();
+		try {
+			if (getMessages) await this.putmessages();
 
-		await prom;
-		if (id !== Channel.genid) {
-			return;
+			await prom;
+			if (id !== Channel.genid) {
+				return;
+			}
+			this.makereplybox();
+
+			if (getMessages) await this.buildmessages(aroundMessage);
+			AutoTranslationService.onChannelFocused(this);
+		} finally {
+			if (getMessages) {
+				const loading = document.getElementById("loadingdiv");
+				loading?.classList.remove("loading");
+			}
 		}
-		this.makereplybox();
-
-		if (getMessages) await this.buildmessages(aroundMessage);
-		AutoTranslationService.onChannelFocused(this);
-		//loading.classList.remove("loading");
 	}
 	typingmap: Map<Member | User, number> = new Map();
 	async typingStart(typing: startTypingjson): Promise<void> {
@@ -3192,6 +3211,9 @@ class Channel extends SnowFlake {
 		const j = await fetch(this.info.api + "/channels/" + this.id + "/messages?limit=100", {
 			headers: this.headers,
 		});
+		if (!j.ok) {
+			return;
+		}
 
 		const response = (await j.json()) as messagejson[];
 		if (response.length !== 100) {
