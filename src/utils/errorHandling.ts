@@ -1,4 +1,5 @@
 import {captureException} from "./sentry.js";
+import {captureOpenReplayError, getOpenReplaySessionUrl} from "./openreplay.js";
 import {I18n} from "../i18n.js";
 
 let registered = false;
@@ -69,7 +70,12 @@ export function registerGlobalErrorHandling(): void {
 		const count = (seenErrors.get(key) ?? 0) + 1;
 		seenErrors.set(key, count);
 		if (count === 1) {
-			captureException(error, {source});
+			const openReplaySessionUrl = getOpenReplaySessionUrl({withCurrentTime: true});
+			captureException(
+				error,
+				openReplaySessionUrl ? {source, openreplay_session_url: openReplaySessionUrl} : {source},
+			);
+			captureOpenReplayError(error, {source});
 			return;
 		}
 		if (count >= CRASH_REPEAT_LIMIT) {

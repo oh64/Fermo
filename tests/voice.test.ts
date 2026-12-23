@@ -1,5 +1,11 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from "vitest";
-import {OPUS_FMTP, VOICE_AUDIO_CONSTRAINTS, UserVolume, Voice, VoiceFactory} from "../src/app/voice.js";
+import {
+	OPUS_FMTP,
+	VOICE_AUDIO_CONSTRAINTS,
+	UserVolume,
+	Voice,
+	VoiceFactory,
+} from "../src/app/voice.js";
 
 function createMockAudioContext() {
 	const gainNode = {

@@ -29,6 +29,7 @@ import "./pages/404.js";
 import {Channel, SPLIT_WIDTH_KEY} from "./app/channel.js";
 import {Guild} from "./app/guild.js";
 import {initOpenpanel, sendOpenpanelAnalytics} from "./utils/openpanel.js";
+import {initOpenReplay} from "./utils/openreplay.js";
 import {getLocalSettings, OpenPanelAnalyticsMode} from "./utils/storage/localSettings.js";
 import {getPreferences} from "./utils/storage/userPreferences.js";
 import {getUserInfos} from "./utils/storage/userInfos.js";
@@ -160,6 +161,7 @@ if (window.location.pathname.startsWith("/channels")) {
 						await initSentry();
 					}
 					initOpenpanel();
+					initOpenReplay();
 					thisUser.identifyOpenpanelUser();
 				}
 				const gatewayMs = Math.round(performance.now() - startupStarted);

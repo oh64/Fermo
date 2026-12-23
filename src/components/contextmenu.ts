@@ -338,8 +338,8 @@ class Contextmenu<x, y> {
 			event.preventDefault();
 			const next =
 				event.key === "ArrowDown"
-					? items[idx + 1] ?? items[0]
-					: items[idx - 1] ?? items[items.length - 1];
+					? (items[idx + 1] ?? items[0])
+					: (items[idx - 1] ?? items[items.length - 1]);
 			next.focus();
 		});
 	}

@@ -15,6 +15,7 @@ const THEME_STORE_URL = process.env.THEME_STORE_URL ?? "https://fermo-theme.sbar
 const RM_SOVRAHI_STUBS = new Map([
 	[resolve(ROOT, "src/utils/sentry.ts"), resolve(ROOT, "src/stubs/rmSovrahi/sentry.ts")],
 	[resolve(ROOT, "src/utils/openpanel.ts"), resolve(ROOT, "src/stubs/rmSovrahi/openpanel.ts")],
+	[resolve(ROOT, "src/utils/openreplay.ts"), resolve(ROOT, "src/stubs/rmSovrahi/openreplay.ts")],
 	[resolve(ROOT, "src/services/sovrahi.ts"), resolve(ROOT, "src/stubs/rmSovrahi/sovrahi.ts")],
 	[
 		resolve(ROOT, "src/services/translation.ts"),
@@ -330,29 +331,60 @@ const rewriteAppPaths = (req) => {
 	}
 };
 
-const buildPlugin = () => ({
-	name: "build-files-plugin",
-	buildStart() {
-		generateLangs();
-	},
-	configureServer(server) {
-		generateLangs();
-		server.middlewares.use((req, _res, next) => {
-			rewriteAppPaths(req);
-			next();
-		});
-	},
-	configurePreviewServer(server) {
-		generateLangs();
-		server.middlewares.use((req, _res, next) => {
-			rewriteAppPaths(req);
-			next();
-		});
-	},
-	closeBundle() {
-		generateBuildFiles();
-	},
-});
+function parseReplaySampleRate(raw, fallback) {
+	if (raw === undefined || String(raw).trim() === "") return fallback;
+	const parsed = Number(raw);
+	if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+	return Math.min(parsed, 1);
+}
+
+function warnIfDualSessionReplay(env) {
+	if (RM_SOVRAHI) return;
+	const opReplayRate = parseReplaySampleRate(env.VITE_OP_REPLAY_SAMPLE_RATE, 0);
+	const opReplayEnabled = Boolean(env.VITE_OP_CLIENT_ID && env.VITE_OP_API_URL && opReplayRate > 0);
+	const openReplayRate = parseReplaySampleRate(env.VITE_OPENREPLAY_SAMPLE_RATE, 1);
+	const openReplayEnabled = Boolean(
+		env.VITE_OPENREPLAY_PROJECT_KEY?.trim() &&
+		env.VITE_OPENREPLAY_INGEST_POINT?.trim() &&
+		openReplayRate > 0,
+	);
+	if (opReplayEnabled && openReplayEnabled) {
+		console.warn(
+			`[WARN] Both OpenPanel session replay (VITE_OP_REPLAY_SAMPLE_RATE=${opReplayRate}) and OpenReplay (VITE_OPENREPLAY_SAMPLE_RATE=${openReplayRate}) are enabled at the same time. Consider setting VITE_OP_REPLAY_SAMPLE_RATE=0 to avoid duplicate recording overhead.`,
+		);
+	}
+}
+
+const buildPlugin = () => {
+	let resolvedEnv = process.env;
+	return {
+		name: "build-files-plugin",
+		configResolved(config) {
+			resolvedEnv = config.env;
+		},
+		buildStart() {
+			generateLangs();
+			warnIfDualSessionReplay(resolvedEnv);
+		},
+		configureServer(server) {
+			generateLangs();
+			server.middlewares.use((req, _res, next) => {
+				rewriteAppPaths(req);
+				next();
+			});
+		},
+		configurePreviewServer(server) {
+			generateLangs();
+			server.middlewares.use((req, _res, next) => {
+				rewriteAppPaths(req);
+				next();
+			});
+		},
+		closeBundle() {
+			generateBuildFiles();
+		},
+	};
+};
 
 export default defineConfig({
 	root: resolve(ROOT, "src"),
@@ -387,6 +419,7 @@ export default defineConfig({
 				manualChunks(id) {
 					if (id.includes("node_modules/@sentry")) return "sentry";
 					if (id.includes("node_modules/@openpanel")) return "openpanel";
+					if (id.includes("node_modules/@openreplay")) return "openreplay";
 					if (id.includes("node_modules/cap-widget")) return "cap";
 					return undefined;
 				},

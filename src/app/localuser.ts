@@ -96,6 +96,7 @@ import {
 	sendOpenpanelAnalytics,
 	sendOpenpanelAnalyticsModeChange,
 } from "../utils/openpanel.js";
+import {identifyOpenReplay, initOpenReplay, stopOpenReplay} from "../utils/openreplay.js";
 import {initSentry, setSentryUser, captureException} from "../utils/sentry.js";
 import {recordGatewayRtt, recordGatewayDisconnect} from "../utils/perf.js";
 
@@ -2109,6 +2110,15 @@ class Localuser {
 				analytics_mode: trackingMode,
 			},
 		});
+		if (trackingMode === OpenPanelAnalyticsMode.Default) {
+			identifyOpenReplay({
+				userId: this.user.id,
+				username: this.user.username,
+				metadata: {
+					analytics_mode: String(trackingMode),
+				},
+			});
+		}
 	}
 	loaduser(): void {
 		(document.getElementById("username") as HTMLSpanElement).textContent = this.user.username;
@@ -5008,6 +5018,7 @@ class Localuser {
 						setLocalSettings(localSettings);
 						analyticsWidget.setDisabled(false);
 						clearOpenpanel();
+						stopOpenReplay();
 						return;
 					}
 					localSettings.openpanelAnalyticsMode = mode;
@@ -5021,6 +5032,11 @@ class Localuser {
 						await initSentry();
 					}
 					initOpenpanel(true);
+					if (mode === OpenPanelAnalyticsMode.Default) {
+						initOpenReplay(true);
+					} else {
+						stopOpenReplay();
+					}
 					this.identifyOpenpanelUser();
 					sendOpenpanelAnalyticsModeChange(previousMode, mode);
 				},

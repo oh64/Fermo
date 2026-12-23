@@ -103,10 +103,7 @@ export async function makeRegister(
 	a.textContent = I18n.htmlPages.alreadyHave();
 	form.addHTMLArea(a);
 }
-async function tosLogic(
-	box: HTMLElement,
-	instanceInfo: InstanceUrls | null = getInstanceUrls(),
-) {
+async function tosLogic(box: HTMLElement, instanceInfo: InstanceUrls | null = getInstanceUrls()) {
 	if (!instanceInfo?.api) {
 		console.warn("[register] No instance stored");
 		return;

@@ -198,12 +198,15 @@ These are read at **build time** (`npm run build` or the Docker build), wherever
 | `VITE_OP_CLIENT_ID`              | OpenPanel client ID                                                           |
 | `VITE_OP_API_URL`                | OpenPanel API URL                                                             |
 | `VITE_OP_REPLAY_SAMPLE_RATE`     | OpenPanel replay sample rate                                                  |
+| `VITE_OPENREPLAY_PROJECT_KEY`    | OpenReplay project key (required with `VITE_OPENREPLAY_INGEST_POINT`)         |
+| `VITE_OPENREPLAY_INGEST_POINT`   | Self-hosted OpenReplay ingest URL (e.g. `https://openreplay.example/ingest`)  |
+| `VITE_OPENREPLAY_SAMPLE_RATE`    | OpenReplay session replay sample rate (`0`-`1`, defaults to `1`)              |
 
 Runtime variables (`PORT`, `HOST`) are only used by the [Node server](#hosting-with-node) and the [Docker image](#docker).
 
 ### `RM_SOVRAHI=1`
 
-Removes everything that depends on Sovrahi services from the bundle: message auto-translation and its buttons, the Cap widget, OpenPanel analytics, Sentry reporting (source maps are disabled too). It only takes effect at build time.
+Removes everything that depends on Sovrahi services from the bundle: message auto-translation and its buttons, the Cap widget, OpenPanel analytics, OpenReplay session replay, Sentry reporting (source maps are disabled too). It only takes effect at build time.
 
 ```sh
 RM_SOVRAHI=1 npm run build
@@ -212,6 +215,8 @@ docker build --build-arg RM_SOVRAHI=1 -t fermo .
 ```
 
 On Forgejo CI, set the `RM_SOVRAHI` repository variable to `1` (the GlitchTip source-map steps are skipped automatically).
+
+> **Note:** OpenReplay runs in `privateMode: true` and only activates when the user's analytics mode is `Default`.
 
 The theme store is **not** a Sovrahi integration: `RM_SOVRAHI=1` leaves it. Disable it with `THEME_STORE_URL=""` instead, see [THEME-STORE.md](THEME-STORE.md).
 

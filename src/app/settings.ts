@@ -172,12 +172,10 @@ export class Buttons implements OptionsElement<unknown> {
 				link.append(label);
 				link.onclick = () => {
 					if (this._activeSection !== sectionName) {
-						sidebar
-							.querySelectorAll(".sectionHeader")
-							.forEach((el) => {
-								el.classList.remove("activeSetting");
-								el.removeAttribute("aria-current");
-							});
+						sidebar.querySelectorAll(".sectionHeader").forEach((el) => {
+							el.classList.remove("activeSetting");
+							el.removeAttribute("aria-current");
+						});
 						header.classList.add("activeSetting");
 						header.setAttribute("aria-current", "true");
 						if (this.warndiv) this.warndiv.remove();
@@ -250,12 +248,10 @@ export class Buttons implements OptionsElement<unknown> {
 				const header = this.makeSectionHeaderHTML(name);
 				header.onclick = () => {
 					if (this.warndiv) this.warndiv.remove();
-					buttonTable
-						.querySelectorAll(".sectionHeader")
-						.forEach((el) => {
-							el.classList.remove("activeSetting");
-							el.removeAttribute("aria-current");
-						});
+					buttonTable.querySelectorAll(".sectionHeader").forEach((el) => {
+						el.classList.remove("activeSetting");
+						el.removeAttribute("aria-current");
+					});
 					header.classList.add("activeSetting");
 					header.setAttribute("aria-current", "true");
 					this._renderSection(name, optionsArea);
