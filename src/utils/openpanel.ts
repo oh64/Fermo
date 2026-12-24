@@ -1,6 +1,6 @@
 import {OpenPanel} from "@openpanel/sdk";
 
-import {getLocalSettings, OpenPanelAnalyticsMode} from "./storage/localSettings";
+import {getLocalSettings, TelemetryConsentMode} from "./storage/localSettings";
 
 type OpenPanelInstance = InstanceType<typeof OpenPanel>;
 
@@ -85,13 +85,13 @@ function canInitOpenpanel(): boolean {
 
 function getTrackingMode() {
 	const settings = getLocalSettings();
-	if (settings.openpanelEnabled === false) return undefined;
-	if (settings.openpanelAnalyticsMode === OpenPanelAnalyticsMode.Disabled) return undefined;
-	return settings.openpanelAnalyticsMode;
+	if (settings.telemetryEnabled === false) return undefined;
+	if (settings.telemetryConsentMode === TelemetryConsentMode.Disabled) return undefined;
+	return settings.telemetryConsentMode;
 }
 
 function canTrackFeatureEvents() {
-	return getTrackingMode() === OpenPanelAnalyticsMode.Default;
+	return getTrackingMode() === TelemetryConsentMode.Default;
 }
 
 function canTrackSessionEvents() {
@@ -110,8 +110,8 @@ export function initOpenpanel(force = false): OpenPanelInstance | null {
 	const settings = getLocalSettings();
 	if (
 		!canInitOpenpanel() ||
-		settings.openpanelEnabled === false ||
-		settings.openpanelAnalyticsMode === undefined
+		settings.telemetryEnabled === false ||
+		settings.telemetryConsentMode === undefined
 	) {
 		return null;
 	}
@@ -132,7 +132,7 @@ export function initOpenpanel(force = false): OpenPanelInstance | null {
 		op.setGlobalProperties({
 			app_origin: window.location.origin,
 			replay_sampled: replaySampled,
-			analytics_mode: settings.openpanelAnalyticsMode,
+			analytics_mode: settings.telemetryConsentMode,
 			fermo_version: fermoVersion,
 		});
 	}
@@ -140,7 +140,7 @@ export function initOpenpanel(force = false): OpenPanelInstance | null {
 		sessionOpenTracked = true;
 		safeOpenpanelCall(
 			op.track("session_open", {
-				mode: settings.openpanelAnalyticsMode,
+				mode: settings.telemetryConsentMode,
 			}),
 		);
 	}
@@ -174,8 +174,8 @@ export function sendOpenpanelSession(event: string, props: OpenPanelTrackProps =
 }
 
 export function sendOpenpanelAnalyticsModeChange(
-	from: OpenPanelAnalyticsMode | undefined,
-	to: OpenPanelAnalyticsMode,
+	from: TelemetryConsentMode | undefined,
+	to: TelemetryConsentMode,
 ): void {
 	sendOpenpanelSession("analytics_mode_changed", {
 		from,

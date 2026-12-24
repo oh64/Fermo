@@ -1,6 +1,6 @@
 import Tracker, {type Options} from "@openreplay/tracker";
 
-import {getLocalSettings, OpenPanelAnalyticsMode} from "./storage/localSettings";
+import {getLocalSettings, TelemetryConsentMode} from "./storage/localSettings";
 
 export type OpenReplayIdentity = {
 	userId: string;
@@ -61,8 +61,8 @@ function canInitOpenReplay(): boolean {
 function isAllowedByConsent(): boolean {
 	const settings = getLocalSettings();
 	return (
-		settings.openpanelEnabled !== false &&
-		settings.openpanelAnalyticsMode === OpenPanelAnalyticsMode.Default
+		settings.telemetryEnabled !== false &&
+		settings.telemetryConsentMode === TelemetryConsentMode.Default
 	);
 }
 
@@ -212,7 +212,7 @@ export function initOpenReplay(force = false): Tracker | null {
 	const settings = getLocalSettings();
 	const startMetadata: Record<string, string> = {
 		fermo_version: fermoVersion,
-		analytics_mode: String(settings.openpanelAnalyticsMode ?? OpenPanelAnalyticsMode.Default),
+		analytics_mode: String(settings.telemetryConsentMode ?? TelemetryConsentMode.Default),
 		app_origin: window.location.origin,
 	};
 

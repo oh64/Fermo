@@ -30,7 +30,7 @@ import {Channel, SPLIT_WIDTH_KEY} from "./app/channel.js";
 import {Guild} from "./app/guild.js";
 import {initOpenpanel, sendOpenpanelAnalytics} from "./utils/openpanel.js";
 import {initOpenReplay} from "./utils/openreplay.js";
-import {getLocalSettings, OpenPanelAnalyticsMode} from "./utils/storage/localSettings.js";
+import {getLocalSettings, TelemetryConsentMode} from "./utils/storage/localSettings.js";
 import {getPreferences} from "./utils/storage/userPreferences.js";
 import {getUserInfos} from "./utils/storage/userInfos.js";
 import {initSentry} from "./utils/sentry.js";
@@ -151,18 +151,18 @@ if (window.location.pathname.startsWith("/channels")) {
 				loading.classList.add("doneloading");
 				loading.classList.remove("loading");
 				if (!__RM_SOVRAHI__) {
-					await Localuser.showOpenpanelAnalyticsPrompt();
+					await Localuser.showTelemetryConsentPrompt();
 					const settings = getLocalSettings();
 					if (
-						settings.openpanelEnabled !== false &&
-						settings.openpanelAnalyticsMode !== OpenPanelAnalyticsMode.Disabled &&
-						settings.openpanelAnalyticsMode !== OpenPanelAnalyticsMode.JustPing
+						settings.telemetryEnabled !== false &&
+						settings.telemetryConsentMode !== TelemetryConsentMode.Disabled &&
+						settings.telemetryConsentMode !== TelemetryConsentMode.JustPing
 					) {
 						await initSentry();
 					}
 					initOpenpanel();
 					initOpenReplay();
-					thisUser.identifyOpenpanelUser();
+					thisUser.identifyTelemetryUser();
 				}
 				const gatewayMs = Math.round(performance.now() - startupStarted);
 				recordStartup("gateway", performance.now() - startupStarted);

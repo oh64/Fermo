@@ -122,14 +122,16 @@ class File {
 			img.isAnimated().then((animated) => {
 				if (!animated || !this.owner || fullScreen) return;
 				const url = new URL(this.url).origin + new URL(this.url).pathname;
+				const fav = this.owner.localuser.favorites;
 				const span = document.createElement("span");
-				span.classList.add("favorited");
+				span.classList.add("svg-gifstar");
+				if (fav.hasGif(url)) {
+					span.classList.add("favorited");
+				}
 				div.append(span);
 
 				span.onclick = () => {
-					if (!this.owner || !this.width || !this.height) return;
-					const fav = this.owner.localuser.favorites;
-
+					if (!this.width || !this.height) return;
 					if (fav.hasGif(url)) {
 						span.classList.remove("favorited");
 						fav.unfavoriteGif(url);

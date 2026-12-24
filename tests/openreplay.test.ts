@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {OpenPanelAnalyticsMode} from "../src/utils/storage/localSettings";
+import {TelemetryConsentMode} from "../src/utils/storage/localSettings";
 
 const trackerInstances: Array<{
 	options: Record<string, unknown>;
@@ -13,11 +13,11 @@ const trackerInstances: Array<{
 }> = [];
 
 let mockSettings: {
-	openpanelEnabled?: boolean;
-	openpanelAnalyticsMode?: OpenPanelAnalyticsMode;
+	telemetryEnabled?: boolean;
+	telemetryConsentMode?: TelemetryConsentMode;
 } = {
-	openpanelEnabled: true,
-	openpanelAnalyticsMode: OpenPanelAnalyticsMode.Default,
+	telemetryEnabled: true,
+	telemetryConsentMode: TelemetryConsentMode.Default,
 };
 
 vi.mock("@openreplay/tracker", () => {
@@ -61,8 +61,8 @@ describe("openreplay", () => {
 	beforeEach(() => {
 		trackerInstances.length = 0;
 		mockSettings = {
-			openpanelEnabled: true,
-			openpanelAnalyticsMode: OpenPanelAnalyticsMode.Default,
+			telemetryEnabled: true,
+			telemetryConsentMode: TelemetryConsentMode.Default,
 		};
 	});
 
@@ -112,22 +112,22 @@ describe("openreplay", () => {
 		});
 
 		for (const mode of [
-			OpenPanelAnalyticsMode.ErrorSending,
-			OpenPanelAnalyticsMode.JustPing,
-			OpenPanelAnalyticsMode.Disabled,
+			TelemetryConsentMode.ErrorSending,
+			TelemetryConsentMode.JustPing,
+			TelemetryConsentMode.Disabled,
 		]) {
-			mockSettings = {openpanelEnabled: true, openpanelAnalyticsMode: mode};
+			mockSettings = {telemetryEnabled: true, telemetryConsentMode: mode};
 			expect(mod.initOpenReplay()).toBeNull();
 		}
 
 		mockSettings = {
-			openpanelEnabled: false,
-			openpanelAnalyticsMode: OpenPanelAnalyticsMode.Default,
+			telemetryEnabled: false,
+			telemetryConsentMode: TelemetryConsentMode.Default,
 		};
 		expect(mod.initOpenReplay()).toBeNull();
 		expect(trackerInstances.length).toBe(0);
 
-		mockSettings = {openpanelEnabled: true, openpanelAnalyticsMode: OpenPanelAnalyticsMode.Default};
+		mockSettings = {telemetryEnabled: true, telemetryConsentMode: TelemetryConsentMode.Default};
 		const inst = mod.initOpenReplay();
 		expect(inst).not.toBeNull();
 		expect(trackerInstances.length).toBe(1);

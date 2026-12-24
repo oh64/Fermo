@@ -68,8 +68,15 @@ export class Favorites {
 	get store() {
 		return (this.owner.perminfo.favoriteStore ||= {}) as permStore;
 	}
+	gifKey(gif: string) {
+		try {
+			const url = new URL(gif);
+			if (url.host === new URL(this.info.cdn).host) return url.origin + url.pathname;
+		} catch {}
+		return gif;
+	}
 	hasGif(gif: string) {
-		return !!ownGet(this.gifs, gif);
+		return !!ownGet(this.gifs, this.gifKey(gif));
 	}
 	loadFromLocal() {
 		const store: RecursivePartial<permStore> = this.store;
@@ -395,7 +402,7 @@ export class Favorites {
 		await this.save(saveImportance.verylow);
 	}
 	async unfavoriteGif(name: string) {
-		delete this.gifs[name];
+		delete this.gifs[this.gifKey(name)];
 		await this.save(saveImportance.high);
 	}
 
@@ -421,8 +428,10 @@ export class Favorites {
 		name: string,
 		gif: Omit<favandfreq["favoriteGifs"]["gifs"][""], "order" | "format">,
 	) {
-		ownSet(this.gifs, name, {
+		const key = this.gifKey(name);
+		ownSet(this.gifs, key, {
 			...gif,
+			src: this.gifKey(gif.src),
 			width: Math.round(gif.width),
 			height: Math.round(gif.height),
 			format: "GIF_TYPE_IMAGE",
@@ -431,7 +440,7 @@ export class Favorites {
 		await this.save(saveImportance.high);
 	}
 	async removeFavoriteGif(name: string) {
-		delete this.gifs[name];
+		delete this.gifs[this.gifKey(name)];
 		await this.save(saveImportance.high);
 	}
 

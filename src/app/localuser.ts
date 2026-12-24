@@ -83,8 +83,8 @@ import {
 import {getDeveloperSettings, setDeveloperSettings} from "../utils/storage/devSettings";
 import {
 	getLocalSettings,
-	OpenPanelAnalyticsMode,
-	OpenPanelAnalyticsModeValues,
+	TelemetryConsentMode,
+	TelemetryConsentModeValues,
 	ServiceWorkerModeValues,
 	setLocalSettings,
 } from "../utils/storage/localSettings.js";
@@ -96,7 +96,12 @@ import {
 	sendOpenpanelAnalytics,
 	sendOpenpanelAnalyticsModeChange,
 } from "../utils/openpanel.js";
-import {identifyOpenReplay, initOpenReplay, stopOpenReplay} from "../utils/openreplay.js";
+import {
+	identifyOpenReplay,
+	initOpenReplay,
+	isOpenReplayConfigured,
+	stopOpenReplay,
+} from "../utils/openreplay.js";
 import {initSentry, setSentryUser, captureException} from "../utils/sentry.js";
 import {recordGatewayRtt, recordGatewayDisconnect} from "../utils/perf.js";
 
@@ -161,30 +166,30 @@ interface CustomHTMLDivElement extends HTMLDivElement {
 
 MarkDown.emoji = Emoji;
 
-type OpenpanelAnalyticsWidget = {
+type TelemetryConsentWidget = {
 	element: HTMLElement;
-	getMode: () => OpenPanelAnalyticsMode;
+	getMode: () => TelemetryConsentMode;
 	setDisabled: (disabled: boolean) => void;
 };
 
-function getOpenpanelAnalyticsModeText(mode: OpenPanelAnalyticsMode): [string, string] {
+function getTelemetryConsentModeText(mode: TelemetryConsentMode): [string, string] {
 	switch (mode) {
-		case OpenPanelAnalyticsMode.Default:
+		case TelemetryConsentMode.Default:
 			return [
 				I18n.localuser.openpanelModeDefaultTitle(),
 				I18n.localuser.openpanelModeDefaultDesc(),
 			];
-		case OpenPanelAnalyticsMode.ErrorSending:
+		case TelemetryConsentMode.ErrorSending:
 			return [
 				I18n.localuser.openpanelModeErrorSendingTitle(),
 				I18n.localuser.openpanelModeErrorSendingDesc(),
 			];
-		case OpenPanelAnalyticsMode.JustPing:
+		case TelemetryConsentMode.JustPing:
 			return [
 				I18n.localuser.openpanelModeJustPingTitle(),
 				I18n.localuser.openpanelModeJustPingDesc(),
 			];
-		case OpenPanelAnalyticsMode.Disabled:
+		case TelemetryConsentMode.Disabled:
 			return [
 				I18n.localuser.openpanelModeDisableTitle(),
 				I18n.localuser.openpanelModeDisableDesc(),
@@ -192,10 +197,10 @@ function getOpenpanelAnalyticsModeText(mode: OpenPanelAnalyticsMode): [string, s
 	}
 }
 
-function makeOpenpanelAnalyticsWidget(
-	initialMode: OpenPanelAnalyticsMode = OpenPanelAnalyticsMode.Default,
-	onChange: (mode: OpenPanelAnalyticsMode) => void,
-): OpenpanelAnalyticsWidget {
+function makeTelemetryConsentWidget(
+	initialMode: TelemetryConsentMode = TelemetryConsentMode.Default,
+	onChange: (mode: TelemetryConsentMode) => void,
+): TelemetryConsentWidget {
 	let currentMode = initialMode;
 	const root = document.createElement("div");
 	root.classList.add("openpanelAnalyticsWidget");
@@ -209,27 +214,27 @@ function makeOpenpanelAnalyticsWidget(
 	const slider = document.createElement("input");
 	slider.type = "range";
 	slider.min = "0";
-	const maxIndex = OpenPanelAnalyticsModeValues.length - 1;
+	const maxIndex = TelemetryConsentModeValues.length - 1;
 	slider.max = String(maxIndex);
 	slider.step = "1";
-	slider.value = String(maxIndex - OpenPanelAnalyticsModeValues.indexOf(currentMode));
+	slider.value = String(maxIndex - TelemetryConsentModeValues.indexOf(currentMode));
 	slider.setAttribute("aria-label", title.textContent || "");
 	root.append(slider);
 
 	const description = document.createElement("p");
 	root.append(description);
 
-	const sync = (mode: OpenPanelAnalyticsMode) => {
+	const sync = (mode: TelemetryConsentMode) => {
 		currentMode = mode;
-		slider.value = String(maxIndex - OpenPanelAnalyticsModeValues.indexOf(mode));
-		const [modeTitle, modeDescription] = getOpenpanelAnalyticsModeText(mode);
+		slider.value = String(maxIndex - TelemetryConsentModeValues.indexOf(mode));
+		const [modeTitle, modeDescription] = getTelemetryConsentModeText(mode);
 		title.textContent = modeTitle;
 		slider.setAttribute("aria-label", modeTitle);
 		description.textContent = modeDescription;
 	};
 
 	const modeFromSlider = () =>
-		OpenPanelAnalyticsModeValues[maxIndex - Number(slider.value)] || OpenPanelAnalyticsMode.Default;
+		TelemetryConsentModeValues[maxIndex - Number(slider.value)] || TelemetryConsentMode.Default;
 
 	slider.oninput = () => {
 		const mode = modeFromSlider();
@@ -258,15 +263,15 @@ function makeOpenpanelAnalyticsWidget(
 	};
 }
 
-async function showOpenpanelAnalyticsPrompt(): Promise<void> {
+async function showTelemetryConsentPrompt(): Promise<void> {
 	if (__RM_SOVRAHI__) return;
 	const localSettings = getLocalSettings();
 	if (
-		localSettings.openpanelEnabled === false ||
-		localSettings.openpanelAnalyticsMode !== undefined
+		localSettings.telemetryEnabled === false ||
+		localSettings.telemetryConsentMode !== undefined
 	)
 		return;
-	if (!isOpenpanelConfigured()) return;
+	if (!isOpenpanelConfigured() && !isOpenReplayConfigured()) return;
 
 	await new Promise<void>((resolve) => {
 		const dialog = new Dialog(I18n.localuser.openpanelPromptTitle(), {noSubmit: true});
@@ -281,8 +286,8 @@ async function showOpenpanelAnalyticsPrompt(): Promise<void> {
 		privacy.textContent = I18n.localuser.openpanelPromptPrivacy();
 		container.append(privacy);
 
-		let selectedMode = OpenPanelAnalyticsMode.Default;
-		const widget = makeOpenpanelAnalyticsWidget(selectedMode, (mode) => {
+		let selectedMode = TelemetryConsentMode.Default;
+		const widget = makeTelemetryConsentWidget(selectedMode, (mode) => {
 			selectedMode = mode;
 		});
 		container.append(widget.element);
@@ -293,16 +298,19 @@ async function showOpenpanelAnalyticsPrompt(): Promise<void> {
 		const finish = () => {
 			if (done) return;
 			done = true;
-			localSettings.openpanelAnalyticsMode = selectedMode;
+			localSettings.telemetryConsentMode = selectedMode;
 			setLocalSettings(localSettings);
-			if (localSettings.openpanelEnabled !== false) {
+			if (localSettings.telemetryEnabled !== false) {
 				initOpenpanel(true);
+				if (selectedMode === TelemetryConsentMode.Default) {
+					initOpenReplay(true);
+				}
 			}
 			document.dispatchEvent(
 				new CustomEvent("openpanel:modechange", {detail: {mode: selectedMode}}),
 			);
 			document.dispatchEvent(
-				new CustomEvent("openpanel:enabled", {detail: {enabled: localSettings.openpanelEnabled}}),
+				new CustomEvent("openpanel:enabled", {detail: {enabled: localSettings.telemetryEnabled}}),
 			);
 			dialog.hide();
 			resolve();
@@ -427,8 +435,8 @@ class Localuser {
 			}
 		});
 	}
-	static async showOpenpanelAnalyticsPrompt() {
-		await showOpenpanelAnalyticsPrompt();
+	static async showTelemetryConsentPrompt() {
+		await showTelemetryConsentPrompt();
 	}
 	static async showAccountSwitcher(thisUser?: Localuser) {
 		const specialUser = await new AccountSwitcher().show();
@@ -456,8 +464,8 @@ class Localuser {
 				loading.classList.remove("loading");
 				await thisUser.init();
 				if (!__RM_SOVRAHI__) {
-					await showOpenpanelAnalyticsPrompt();
-					thisUser.identifyOpenpanelUser();
+					await showTelemetryConsentPrompt();
+					thisUser.identifyTelemetryUser();
 				}
 				console.log("done loading");
 			} catch (e) {
@@ -1176,7 +1184,7 @@ class Localuser {
 						const users = this.userMap.get(temp.d.id);
 						if (users) {
 							users.userupdate(temp.d);
-							if (users === this.user) this.identifyOpenpanelUser();
+							if (users === this.user) this.identifyTelemetryUser();
 						}
 					}
 					break;
@@ -2095,7 +2103,7 @@ class Localuser {
 			this.focusChannel = this.channelids.get(parts[5]);
 		}
 	}
-	identifyOpenpanelUser(trackingMode = getLocalSettings().openpanelAnalyticsMode): void {
+	identifyTelemetryUser(trackingMode = getLocalSettings().telemetryConsentMode): void {
 		if (__RM_SOVRAHI__) return;
 		setSentryUser({
 			id: this.user.id,
@@ -2110,7 +2118,7 @@ class Localuser {
 				analytics_mode: trackingMode,
 			},
 		});
-		if (trackingMode === OpenPanelAnalyticsMode.Default) {
+		if (trackingMode === TelemetryConsentMode.Default) {
 			identifyOpenReplay({
 				userId: this.user.id,
 				username: this.user.username,
@@ -4997,51 +5005,51 @@ class Localuser {
 			});
 		}
 
-		if (!__RM_SOVRAHI__ && isOpenpanelConfigured()) {
+		if (!__RM_SOVRAHI__ && (isOpenpanelConfigured() || isOpenReplayConfigured())) {
 			const openpanelOpts = settings.addButton(I18n.localuser.openpanelTitle());
 			openpanelOpts.addMDText(new MarkDown(I18n.localuser.openpanelDesc()));
-			const analyticsWidget = makeOpenpanelAnalyticsWidget(
-				localSettings.openpanelAnalyticsMode || OpenPanelAnalyticsMode.Default,
+			const analyticsWidget = makeTelemetryConsentWidget(
+				localSettings.telemetryConsentMode || TelemetryConsentMode.Default,
 				async (mode) => {
-					const prevEnabled = localSettings.openpanelEnabled !== false;
+					const prevEnabled = localSettings.telemetryEnabled !== false;
 					const previousMode = prevEnabled
-						? localSettings.openpanelAnalyticsMode
-						: OpenPanelAnalyticsMode.Disabled;
-					if (mode === OpenPanelAnalyticsMode.Disabled) {
-						this.identifyOpenpanelUser(mode);
+						? localSettings.telemetryConsentMode
+						: TelemetryConsentMode.Disabled;
+					if (mode === TelemetryConsentMode.Disabled) {
+						this.identifyTelemetryUser(mode);
 						sendOpenpanelAnalyticsModeChange(previousMode, mode);
-						localSettings.openpanelAnalyticsMode = mode;
+						localSettings.telemetryConsentMode = mode;
 						document.dispatchEvent(
 							new CustomEvent("openpanel:enabled", {detail: {enabled: false}}),
 						);
-						localSettings.openpanelEnabled = false;
+						localSettings.telemetryEnabled = false;
 						setLocalSettings(localSettings);
 						analyticsWidget.setDisabled(false);
 						clearOpenpanel();
 						stopOpenReplay();
 						return;
 					}
-					localSettings.openpanelAnalyticsMode = mode;
-					localSettings.openpanelEnabled = true;
+					localSettings.telemetryConsentMode = mode;
+					localSettings.telemetryEnabled = true;
 					setLocalSettings(localSettings);
 					analyticsWidget.setDisabled(false);
 					if (!prevEnabled) {
 						document.dispatchEvent(new CustomEvent("openpanel:enabled", {detail: {enabled: true}}));
 					}
-					if (mode !== OpenPanelAnalyticsMode.JustPing) {
+					if (mode !== TelemetryConsentMode.JustPing) {
 						await initSentry();
 					}
 					initOpenpanel(true);
-					if (mode === OpenPanelAnalyticsMode.Default) {
+					if (mode === TelemetryConsentMode.Default) {
 						initOpenReplay(true);
 					} else {
 						stopOpenReplay();
 					}
-					this.identifyOpenpanelUser();
+					this.identifyTelemetryUser();
 					sendOpenpanelAnalyticsModeChange(previousMode, mode);
 				},
 			);
-			analyticsWidget.setDisabled(localSettings.openpanelEnabled === false);
+			analyticsWidget.setDisabled(localSettings.telemetryEnabled === false);
 			openpanelOpts.addHTMLArea(analyticsWidget.element);
 		}
 

@@ -5,6 +5,26 @@ function bareFavorites(): Favorites {
 	return Object.create(Favorites.prototype) as Favorites;
 }
 
+describe("Favorites gif keys", () => {
+	it("uses a stable key for signed instance CDN gif URLs", async () => {
+		const favorites = bareFavorites();
+		(favorites as any).owner = {info: {cdn: "https://cdn.example"}};
+		(favorites as any).gifs = {};
+		favorites.save = async () => {};
+		const signed = "https://cdn.example/attachments/1/2/a.gif?ex=abc&is=def&hm=ghi";
+		const stable = "https://cdn.example/attachments/1/2/a.gif";
+		await favorites.favoriteGif(signed, {src: signed, width: 10, height: 10});
+		expect(favorites.gifKey(signed)).toBe(stable);
+		expect(favorites.hasGif(signed)).toBe(true);
+		expect(favorites.hasGif(stable)).toBe(true);
+		expect(favorites.favoriteGifs()).toHaveLength(1);
+		expect(favorites.favoriteGifs()[0].src).toBe(stable);
+		expect(favorites.gifKey("https://gifs.example/a.gif?x=1")).toBe(
+			"https://gifs.example/a.gif?x=1",
+		);
+	});
+});
+
 describe("Favorites.mixNewOldNetwork", () => {
 	it("keeps merging normal keys", () => {
 		const favorites = bareFavorites();
